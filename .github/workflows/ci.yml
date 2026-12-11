@@ -52,12 +52,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Test mirage_qa crate
-        run: cargo test --manifest-path tools/mirage_qa/Cargo.toml
-      - name: Test vph-pipe crate
-        run: cargo test --manifest-path tools/vph_pipe/Cargo.toml
-      - name: Test vph-cut crate
-        run: cargo test --manifest-path tools/vph_cut/Cargo.toml
+      - name: Test Rust workspace (mirage_qa, vph-pipe, vph-cut, vph-core-store, vph-brain-mcp)
+        run: cargo test --manifest-path tools/Cargo.toml --workspace
 
   python-suite:
     runs-on: ${{ matrix.os }}

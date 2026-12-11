@@ -127,6 +127,24 @@
       "timeout_sec": 15
     },
     {
+      "id": "vph-cut",
+      "name": "vph-cut Pure-Rust DAG Planner, Encoder Cache & GOP Bridge Compiler",
+      "tier": 1,
+      "required_core": false,
+      "profiles": ["core", "rust3d", "full"],
+      "version": "0.1.0",
+      "license": "MIT OR Apache-2.0",
+      "nc_restricted": false,
+      "local_crate": "tools/vph_cut",
+      "binary_stem": "vph-cut",
+      "install_cmd": "cargo build --release --manifest-path {ENGINE_ROOT}/tools/vph_cut/Cargo.toml",
+      "fallback": "core/chunk_pipeline.py Python DAG orchestrator",
+      "cmd": [
+        "{TOOLS_BIN}/vph-cut{EXE}", "--help"
+      ],
+      "timeout_sec": 15
+    },
+    {
       "id": "mirage-qa",
       "name": "Mirage Contact-Sheet & Optional Cactus VLM QA",
       "tier": 2,

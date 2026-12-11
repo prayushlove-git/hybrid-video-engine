@@ -44,7 +44,7 @@ enum GlBackend {
 }
 
 #[derive(Parser, Debug)]
-#[command(name = "vph-pipe", about = "Pure-Rust Headless Chrome ANGLE -> FFmpeg NVENC Frame-Timeline Pipe")]
+#[command(name = "vph-pipe", version = env!("CARGO_PKG_VERSION"), about = "Pure-Rust Headless Chrome ANGLE -> FFmpeg NVENC Frame-Timeline Pipe")]
 struct Cli {
     /// Path to entry HTML file to render
     #[arg(long)]

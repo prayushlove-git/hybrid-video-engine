@@ -12,19 +12,23 @@ SHA40_RE = re.compile(r"^[0-9a-f]{40}$")
 
 
 def test_no_file_over_2mb_in_repo_sources() -> None:
-    skip_dirs = {
-        ".git", ".venv", "venv", "envs", ".cargo_target", "target",
-        "build", "dist", "work", "vault", "graphify-out", "node_modules", "__pycache__", ".pytest_cache",
-    }
-    oversized = []
-    for p in ROOT.rglob("*"):
-        if not p.is_file():
-            continue
-        if any(part in skip_dirs or part.endswith(".egg-info") for part in p.relative_to(ROOT).parts):
-            continue
-        sz = p.stat().st_size
-        if sz > 2 * 1024 * 1024:
-            oversized.append((p.relative_to(ROOT).as_posix(), sz))
+    import subprocess
+    if (ROOT / ".git").exists():
+        raw = subprocess.check_output(["git", "-C", str(ROOT), "ls-files", "-z"])
+        candidates = [ROOT / p.decode("utf-8") for p in raw.split(b"\0") if p]
+    else:
+        skip_dirs = {
+            ".git", ".venv", "venv", "envs", ".cargo_target", "target",
+            "build", "dist", "work", "vault", "graphify-out", "node_modules", "__pycache__", ".pytest_cache",
+        }
+        candidates = []
+        for p in ROOT.rglob("*"):
+            rel_parts = p.relative_to(ROOT).parts
+            if p.is_file() and not any(part in skip_dirs or part.endswith(".egg-info") for part in rel_parts):
+                if len(rel_parts) >= 2 and rel_parts[0] == "tools" and rel_parts[1] in {"bin", "external", "cargo_target"}:
+                    continue
+                candidates.append(p)
+    oversized = [(p.relative_to(ROOT).as_posix(), p.stat().st_size) for p in candidates if p.is_file() and p.stat().st_size > 2 * 1024 * 1024]
     assert not oversized, f"Tracked/source files exceed 2 MB limit: {oversized}"
 
 

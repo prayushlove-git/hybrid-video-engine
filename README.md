@@ -7,8 +7,9 @@ Clean-room, portable, pure-Rust + headless Chromium + FFmpeg/Python hybrid 2D/3D
 - **Unified CLI (`hybrid-engine` / `python -m hybrid_engine`):** `bootstrap`, `doctor`, `tune`, `preview`, `build`, `check`.
 - **Two-Pass EBU R128 Audio Spine (`core/audio_spine.py`):** Librosa beat tracking + two-pass linear `loudnorm` (`-14 LUFS`, `TP=-1.5`) ending cleanly in `aresample=48000` stereo AAC.
 - **Fail-Closed QA (`core/self_check.py`):** `--mode chunk|master` stream validation (`ffprobe`, `yuv420p`, `48000 Hz` enforced in `master`, black/freeze detection, contact sheet).
-- **First-Party Rust Crates (`tools/vph_pipe`, `tools/mirage_qa`):**
+- **First-Party Rust Crates (`tools/vph_pipe`, `tools/vph_cut`, `tools/mirage_qa`):**
   - `vph-pipe`: Deterministic frame-accurate Chrome ANGLE/SwiftShader/WARP pipe (`--gl-backend`, `--enable-unsafe-swiftshader`, `--start-frame`, `--frame-count`, closed-GOP `-g 24 -sc_threshold 0 -bf 0 -color_range tv`, `window.__VPH_SEEK_FRAME` / `window.__VPH_READY`).
+  - `vph-cut`: Pure-Rust DAG chunk planner (`film.scene.json`), encoder-hashed chunk cache keys, $O(1)$ slice dispatch, GOP-aligned `xfade` transition bridges, zero-reencode streaming concat, two-pass audio mux, and Dual QA (`chunk` + `master`).
   - `mirage_qa`: Frame-exact contact-sheet generation + motion/freeze telemetry.
 - **Portable Agent Brain & Media Infrastructure (`core/`, `brain_pack/`, `factories/`):**
   - Token-budgeted factory router (`factories/brain_router.py`), 4-role society, SHA-256 scene cache (`core/scene_cache.py`), append-only HMAC-verified verification ledger (`core/story_ledger.py`), zero-ML Porter FTS5 search (`core/story_search.py`), perceptual media vault (`core/media_vault.py`), and `v1beta` model router (`core/model_router.py`).

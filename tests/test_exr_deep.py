@@ -84,6 +84,7 @@ def test_exr_reader_and_parallax_budget(tmp_path: Path) -> None:
         exr_deep.validate_exr_parallax_budget(0.035)
 
 
+@pytest.mark.skipif(exr_deep.torch is None, reason="Optional [gpu] PyTorch extra not installed")
 def test_render_deep_exr_shot_cpu_exact_frames(tmp_path: Path) -> None:
     exr_path = tmp_path / "shot.exr"
     _write_minimal_exr(exr_path, 64, 64)

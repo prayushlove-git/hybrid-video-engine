@@ -10,10 +10,15 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
-import torch
-import torch.nn.functional as F
 from PIL import Image
 from core import paths
+
+try:
+    import torch
+    import torch.nn.functional as F
+except ImportError:  # pragma: no cover - optional [gpu] extra
+    torch = None  # type: ignore[assignment]
+    F = None  # type: ignore[assignment]
 
 MAX_SAFE_PAN_X = 0.012
 FFMPEG = paths.ffmpeg_bin()
@@ -150,6 +155,8 @@ def render_deep_exr_shot(
     force_cpu: bool = False,
 ) -> Dict[str, Any]:
     """Synthesize smooth dolly/relight animation from a single EXR anchor via 2-layer sky-peel."""
+    if torch is None or F is None:
+        raise RuntimeError("PyTorch is required for render_deep_exr_shot (install with `pip install -e '.[gpu]'`)")
     validate_exr_parallax_budget(max_pan_x)
     n_frames = total_frames if total_frames is not None else max(1, int(round((duration_s or 2.0) * fps)))
     t0 = time.perf_counter()

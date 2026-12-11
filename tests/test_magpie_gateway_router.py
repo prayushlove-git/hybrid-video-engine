@@ -1,3 +1,4 @@
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -131,13 +132,19 @@ def test_kill_switch_and_blocked_model_enforced_with_magpie(monkeypatch, tmp_pat
 
 
 
+@pytest.mark.skipif(
+    not (shutil.which("powershell") or shutil.which("pwsh")),
+    reason="PowerShell not available on this OS/PATH",
+)
 def test_magpie_shell_script_checks_port_and_preserves_dotenv():
+    ps_bin = shutil.which("powershell") or shutil.which("pwsh")
+    assert ps_bin is not None
     script = (Path(__import__("os").environ.get("VPH_ROOT", str(Path(__file__).resolve().parents[1]))) / "tools" / "magpie_shell.ps1")
     assert script.exists(), "magpie_shell.ps1 missing"
     dotenv = (Path(__import__("os").environ.get("VPH_ROOT", str(Path(__file__).resolve().parents[1]))) / ".env")
     before = dotenv.read_bytes() if dotenv.exists() else None
     res = subprocess.run(
-        ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script), "-Port", "59999"],
+        [ps_bin, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script), "-Port", "59999"],
         capture_output=True,
         text=True,
         timeout=10,

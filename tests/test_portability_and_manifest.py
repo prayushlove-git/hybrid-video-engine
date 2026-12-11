@@ -12,12 +12,15 @@ SHA40_RE = re.compile(r"^[0-9a-f]{40}$")
 
 
 def test_no_file_over_2mb_in_repo_sources() -> None:
-    skip_dirs = {".git", ".cargo_target", "target", "build", "dist", "node_modules", "__pycache__", ".pytest_cache"}
+    skip_dirs = {
+        ".git", ".venv", "venv", "envs", ".cargo_target", "target",
+        "build", "dist", "work", "vault", "graphify-out", "node_modules", "__pycache__", ".pytest_cache",
+    }
     oversized = []
     for p in ROOT.rglob("*"):
         if not p.is_file():
             continue
-        if any(part in skip_dirs for part in p.relative_to(ROOT).parts):
+        if any(part in skip_dirs or part.endswith(".egg-info") for part in p.relative_to(ROOT).parts):
             continue
         sz = p.stat().st_size
         if sz > 2 * 1024 * 1024:

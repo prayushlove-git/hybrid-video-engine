@@ -1,0 +1,129 @@
+{
+  "schema_version": "1.0.0",
+  "sources": [
+    {
+      "id": "wikimedia",
+      "name": "Wikimedia Commons",
+      "base_url": "https://commons.wikimedia.org",
+      "search_endpoint": "https://commons.wikimedia.org/w/api.php",
+      "query_param": "gsrsearch",
+      "limit_param": "gsrlimit",
+      "static_params": {"action": "query", "generator": "search", "gsrnamespace": "6", "prop": "imageinfo", "iiprop": "url|extmetadata", "format": "json"},
+      "auth_type": "none",
+      "env_var": null,
+      "license_note": "CC0 / Public Domain / CC-BY (check extmetadata)"
+    },
+    {
+      "id": "europeana",
+      "name": "Europeana",
+      "base_url": "https://www.europeana.eu",
+      "search_endpoint": "https://api.europeana.eu/record/v2/search.json",
+      "query_param": "query",
+      "limit_param": "rows",
+      "static_params": {},
+      "auth_type": "query_key",
+      "auth_param": "wskey",
+      "env_var": "EUROPEANA_API_KEY",
+      "license_note": "Mixed open-access cultural heritage (filter reusability=open)"
+    },
+    {
+      "id": "internet_archive",
+      "name": "Internet Archive",
+      "base_url": "https://archive.org",
+      "search_endpoint": "https://archive.org/advancedsearch.php",
+      "query_param": "q",
+      "limit_param": "rows",
+      "static_params": {"output": "json"},
+      "auth_type": "none",
+      "env_var": null,
+      "license_note": "Public Domain / CC / Open-access archival media"
+    },
+    {
+      "id": "loc",
+      "name": "Library of Congress",
+      "base_url": "https://www.loc.gov",
+      "search_endpoint": "https://www.loc.gov/search/",
+      "query_param": "q",
+      "limit_param": "c",
+      "static_params": {"fo": "json"},
+      "auth_type": "none",
+      "env_var": null,
+      "license_note": "Free to use / Public Domain (verify rights per item)"
+    },
+    {
+      "id": "smithsonian",
+      "name": "Smithsonian Open Access",
+      "base_url": "https://www.si.edu/openaccess",
+      "search_endpoint": "https://api.si.edu/openaccess/api/v1.0/search",
+      "query_param": "q",
+      "limit_param": "rows",
+      "static_params": {},
+      "auth_type": "query_key",
+      "auth_param": "api_key",
+      "env_var": "SMITHSONIAN_API_KEY",
+      "license_note": "CC0 1.0 Universal (Open Access)"
+    },
+    {
+      "id": "rijksmuseum",
+      "name": "Rijksmuseum",
+      "base_url": "https://www.rijksmuseum.nl",
+      "search_endpoint": "https://www.rijksmuseum.nl/api/en/collection",
+      "query_param": "q",
+      "limit_param": "ps",
+      "static_params": {"imgonly": "True"},
+      "auth_type": "query_key",
+      "auth_param": "key",
+      "env_var": "RIJKSMUSEUM_API_KEY",
+      "license_note": "CC0 / Public Domain artworks"
+    },
+    {
+      "id": "met",
+      "name": "The Metropolitan Museum of Art",
+      "base_url": "https://www.metmuseum.org",
+      "search_endpoint": "https://collectionapi.metmuseum.org/public/collection/v1/search",
+      "query_param": "q",
+      "limit_param": null,
+      "static_params": {"hasImages": "true"},
+      "auth_type": "none",
+      "env_var": null,
+      "license_note": "CC0 Open Access"
+    },
+    {
+      "id": "nypl",
+      "name": "New York Public Library Digital Collections",
+      "base_url": "https://digitalcollections.nypl.org",
+      "search_endpoint": "https://api.repo.nypl.org/api/v2/items/search",
+      "query_param": "q",
+      "limit_param": "per_page",
+      "static_params": {},
+      "auth_type": "header_token",
+      "auth_prefix": "Token token=",
+      "env_var": "NYPL_API_TOKEN",
+      "license_note": "Public Domain / Open Access"
+    },
+    {
+      "id": "nasa",
+      "name": "NASA Image and Video Library",
+      "base_url": "https://images.nasa.gov",
+      "search_endpoint": "https://images-api.nasa.gov/search",
+      "query_param": "q",
+      "limit_param": "page_size",
+      "static_params": {},
+      "auth_type": "none",
+      "env_var": null,
+      "license_note": "NASA Media Usage Guidelines (generally not subject to copyright)"
+    },
+    {
+      "id": "nga",
+      "name": "National Gallery of Art",
+      "base_url": "https://www.nga.gov/open-access-images.html",
+      "search_endpoint": "https://www.nga.gov/api/v1/collection/objects",
+      "query_param": "q",
+      "limit_param": "size",
+      "static_params": {"openAccess": "1"},
+      "auth_type": "none",
+      "env_var": null,
+      "license_note": "CC0 Open Access"
+    }
+  ]
+}

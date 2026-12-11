@@ -1,0 +1,11 @@
+# Two-Bay Navigable Explainer Lab (watertight LEAKS=0, verified doorway)
+nav(capsule_r=0.38, capsule_h=1.8, max_step=0.32, eye_h=1.6, voxel=0.25)
+atrium = room(14, 14, 7.0, wall=0.45, at=(0, 0), z0=0, mat=stone)
+studio = attach(atrium, north, w=12, d=12, h=6.0, wall=0.40, door_w=3.8, door_h=4.0, arch_segs=8)
+desk = box(3.6, 1.2, 0.95, at=(0, 14.5, 0.48), mat=brass)
+spawn("p1", at=(0, -3.5, 0.2), angle=90, team=1)
+goal("studio_desk", at=(0, 12.2, 0.2))
+light("l_atrium", at=(0, 0, 5.8), light=360)
+light("l_studio", at=(0, 13.0, 5.0), light=420)
+assert leaks == 0
+assert reachable("p1", "studio_desk")

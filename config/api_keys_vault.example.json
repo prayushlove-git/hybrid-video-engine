@@ -1,0 +1,23 @@
+{
+  "schema_version": "2.0.0",
+  "active_slot": "a",
+  "slots": {
+    "a": {
+      "slot_id": "slot_1",
+      "label": "primary",
+      "billing_tier": "free",
+      "gcp_project_id": "your-gcp-project-a",
+      "services": {
+        "gemini": "",
+        "gcp_project_id": "your-gcp-project-a"
+      },
+      "health": {"status": "UNCONFIGURED"}
+    },
+    "b": {"slot_id": "slot_2", "label": "backup_1", "billing_tier": "free", "gcp_project_id": "", "services": {"gemini": ""}, "health": {"status": "UNCONFIGURED"}},
+    "c": {"slot_id": "slot_3", "label": "backup_2", "billing_tier": "free", "gcp_project_id": "", "services": {"gemini": ""}, "health": {"status": "UNCONFIGURED"}},
+    "d": {"slot_id": "slot_4", "label": "backup_3", "billing_tier": "free", "gcp_project_id": "", "services": {"gemini": ""}, "health": {"status": "UNCONFIGURED"}},
+    "e": {"slot_id": "slot_5", "label": "backup_4", "billing_tier": "free", "gcp_project_id": "", "services": {"gemini": ""}, "health": {"status": "UNCONFIGURED"}},
+    "f": {"slot_id": "slot_6", "label": "backup_5", "billing_tier": "free", "gcp_project_id": "", "services": {"gemini": ""}, "health": {"status": "UNCONFIGURED"}},
+    "g": {"slot_id": "slot_7", "label": "backup_6", "billing_tier": "free", "gcp_project_id": "", "services": {"gemini": ""}, "health": {"status": "UNCONFIGURED"}}
+  }
+}

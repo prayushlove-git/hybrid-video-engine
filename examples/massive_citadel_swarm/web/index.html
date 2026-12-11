@@ -1,0 +1,627 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin:0; padding:0; width:100vw; height:100vh; overflow:hidden; background:#070910; }
+  canvas { display:block; width:100%; height:100%; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="app"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
+import { CINEMA_GLSL_COMMON } from '../../../shaders/cinema_shader_pack.js';
+
+const canvas = document.getElementById('app');
+const initW = window.innerWidth || 1920;
+const initH = window.innerHeight || 1080;
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(initW, initH, false);
+renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.NoToneMapping;
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+
+const rtTarget = new THREE.WebGLRenderTarget(initW, initH, {
+  type: THREE.HalfFloatType,
+  minFilter: THREE.LinearFilter,
+  magFilter: THREE.LinearFilter,
+  depthBuffer: true,
+});
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x141928, 0.0050);
+const camera = new THREE.PerspectiveCamera(46, initW / initH, 0.5, 600);
+
+// Deterministic Terrain Math Shared Between Mesh, Waterfall Swarm & Rain World Tentacle Anchors
+function hash2(x, y) {
+  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+  return s - Math.floor(s);
+}
+function vnoise(x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y);
+  const fx = x - ix, fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+  const a = hash2(ix, iy), b = hash2(ix + 1, iy), c = hash2(ix, iy + 1), d = hash2(ix + 1, iy + 1);
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+function fbm(x, y) {
+  let v = 0, amp = 0.5, freq = 1.0;
+  for (let i = 0; i < 5; i++) {
+    v += amp * vnoise(x * freq, y * freq);
+    freq *= 2.04;
+    amp *= 0.48;
+  }
+  return v;
+}
+function ridge(x, y) { return 1.0 - Math.abs(fbm(x, y) * 2.0 - 1.0); }
+function smoothstepJS(e0, e1, x) {
+  const t = Math.max(0.0, Math.min(1.0, (x - e0) / (e1 - e0)));
+  return t * t * (3.0 - 2.0 * t);
+}
+
+function terrainHeight(x, z) {
+  const distCenter = Math.hypot(x, z);
+  const islandClear = smoothstepJS(19.0, 48.0, distCenter);
+  const viaductChasm = 1.0 - Math.exp(-Math.pow(x / 34.0, 2.0)) * smoothstepJS(-5.0, 14.0, z) * (1.0 - smoothstepJS(75.0, 125.0, z));
+  const rim = smoothstepJS(64.0, 175.0, distCenter);
+  const r1 = ridge(x * 0.014 + 4.2, z * 0.014 - 1.7);
+  const r2 = fbm(x * 0.045, z * 0.045);
+  let y = -20.5 + (r1 * 48.0 + r2 * 14.0) * islandClear * viaductChasm + Math.pow(rim, 1.35) * 76.0 * (0.45 + 0.65 * r1);
+  if (distCenter < 22.0) y = Math.min(y, -16.5);
+  return y;
+}
+
+function terrainNormal(x, z) {
+  const e = 0.8;
+  const hx = terrainHeight(x + e, z) - terrainHeight(x - e, z);
+  const hz = terrainHeight(x, z + e) - terrainHeight(x, z - e);
+  return new THREE.Vector3(-hx, 2.0 * e, -hz).normalize();
+}
+
+// 1. Sky Dome Shader
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  depthWrite: false,
+  uniforms: { uTime: { value: 0 } },
+  vertexShader: `varying vec3 vWorldPos; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vWorldPos = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+  fragmentShader: `
+    varying vec3 vWorldPos; uniform float uTime;
+    float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+    float vn(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.0-2.0*f); return mix(mix(h2(i),h2(i+vec2(1,0)),u.x), mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),u.x), u.y); }
+    float cfbm(vec2 p){ float v=0.0, a=0.5; for(int i=0;i<5;i++){ v+=a*vn(p); p=p*2.05+vec2(1.7,9.2); a*=0.5; } return v; }
+    void main() {
+      vec3 dir = normalize(vWorldPos);
+      float elev = clamp(dir.y, -0.2, 1.0);
+      vec3 col = mix(vec3(0.42, 0.24, 0.14), vec3(0.065, 0.095, 0.21), smoothstep(-0.02, 0.22, elev));
+      col = mix(col, vec3(0.018, 0.032, 0.085), smoothstep(0.18, 0.72, elev));
+      vec3 sunDir = normalize(vec3(-0.62, 0.16, -0.76));
+      float sunAmt = max(dot(dir, sunDir), 0.0);
+      col += vec3(1.15, 0.56, 0.20) * pow(sunAmt, 9.0) * 0.75 + vec3(1.6, 0.95, 0.45) * pow(sunAmt, 64.0) * 0.95;
+      if (dir.y > 0.01) {
+        float c = cfbm(dir.xz / (dir.y + 0.18) * 1.45 + vec2(uTime * 0.014, uTime * 0.006));
+        float mask = smoothstep(0.42, 0.78, c) * smoothstep(0.01, 0.18, dir.y);
+        col = mix(col, mix(vec3(0.04, 0.05, 0.09), vec3(0.75, 0.36, 0.18), pow(sunAmt, 3.0) * 0.85 + 0.12), mask * 0.78);
+      }
+      float st = step(0.9965, h2(floor(dir.xz / max(dir.y, 0.05) * 140.0))) * smoothstep(0.28, 0.65, elev);
+      col += vec3(0.75, 0.85, 1.0) * st * 0.8;
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+});
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(380, 48, 32), skyMat));
+
+// 2. Obsidian Mountain Chasm Terrain
+const terrainGeo = new THREE.PlaneGeometry(460, 460, 190, 190);
+terrainGeo.rotateX(-Math.PI / 2);
+const posAttr = terrainGeo.attributes.position;
+const colors = new Float32Array(posAttr.count * 3);
+for (let i = 0; i < posAttr.count; i++) {
+  const x = posAttr.getX(i), z = posAttr.getZ(i);
+  const y = terrainHeight(x, z);
+  posAttr.setY(i, y);
+  const r2 = fbm(x * 0.045, z * 0.045);
+  const t = Math.min(1.0, Math.max(0.0, (y + 18.0) / 70.0));
+  colors[i * 3 + 0] = 0.025 + 0.065 * t + 0.025 * r2;
+  colors[i * 3 + 1] = 0.032 + 0.075 * t + 0.025 * r2;
+  colors[i * 3 + 2] = 0.052 + 0.115 * t + 0.035 * r2;
+}
+terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+terrainGeo.computeVertexNormals();
+const terrainMesh = new THREE.Mesh(terrainGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.90, metalness: 0.06, flatShading: true }));
+terrainMesh.receiveShadow = true;
+terrainMesh.castShadow = true;
+scene.add(terrainMesh);
+
+// 3. Abyssal Gorge Water Shader
+const waterMat = new THREE.ShaderMaterial({
+  uniforms: { uTime: { value: 0 }, uCamPos: { value: new THREE.Vector3() } },
+  vertexShader: `varying vec3 vWorld; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vWorld = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+  fragmentShader: `
+    varying vec3 vWorld; uniform float uTime; uniform vec3 uCamPos;
+    void main() {
+      vec2 p = vWorld.xz * 0.22;
+      float w1 = sin(p.x * 2.1 + uTime * 1.4) * cos(p.y * 1.7 - uTime * 1.1);
+      float w2 = sin(p.x * 4.8 - uTime * 2.0 + p.y * 2.9) * 0.45;
+      vec3 n = normalize(vec3((w1 + w2) * 0.11, 1.0, (w1 - w2) * 0.11));
+      vec3 V = normalize(uCamPos - vWorld);
+      vec3 R = reflect(-V, n);
+      vec3 sunDir = normalize(vec3(-0.62, 0.16, -0.76));
+      float fres = pow(1.0 - max(dot(V, n), 0.0), 4.0);
+      float spec = pow(max(dot(R, sunDir), 0.0), 42.0);
+      vec3 col = mix(vec3(0.015, 0.028, 0.055), mix(vec3(0.05, 0.08, 0.16), vec3(0.45, 0.24, 0.14), smoothstep(-0.2, 0.8, -R.z)), 0.25 + 0.70 * fres);
+      col += vec3(1.5, 0.78, 0.28) * spec * 1.4;
+      float fogF = 1.0 - exp(-pow(length(uCamPos - vWorld) * 0.0050, 2.0));
+      gl_FragColor = vec4(mix(col, vec3(0.080, 0.100, 0.160), fogF), 1.0);
+    }
+  `,
+});
+const waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(460, 460), waterMat);
+waterMesh.rotation.x = -Math.PI / 2;
+waterMesh.position.y = -13.2;
+scene.add(waterMesh);
+
+// 4. Lighting & Volumetric God-Rays
+const sunLight = new THREE.DirectionalLight(0xffb56b, 2.35);
+sunLight.position.set(-72, 48, -88);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.left = -85; sunLight.shadow.camera.right = 85;
+sunLight.shadow.camera.top = 85; sunLight.shadow.camera.bottom = -45;
+sunLight.shadow.camera.near = 10; sunLight.shadow.camera.far = 260;
+sunLight.shadow.bias = -0.0005;
+scene.add(sunLight);
+scene.add(new THREE.HemisphereLight(0x4b74bf, 0x120f14, 0.78));
+const frontCoolFill = new THREE.DirectionalLight(0x6692eb, 1.05);
+frontCoolFill.position.set(55, 34, 80);
+scene.add(frontCoolFill);
+const beaconLight = new THREE.PointLight(0xffae3a, 1800, 120, 1.6);
+beaconLight.position.set(0, 47.0, 0);
+scene.add(beaconLight);
+
+const rayMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  uniforms: { uTime: { value: 0 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader: `varying vec2 vUv; uniform float uTime; void main(){ float a=pow(sin(vUv.y*3.14159),2.2)*vUv.y*(0.65+0.35*sin(vUv.x*28.0+uTime*0.7))*0.04; gl_FragColor=vec4(1.0,0.65,0.28,a); }`,
+});
+for (const [rx, rz, rotZ] of [[-12, -4, -0.45], [8, 4, -0.38]]) {
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(22, 110, 24, 1, true), rayMat);
+  cone.position.set(rx, 46, rz); cone.rotation.z = rotZ; cone.rotation.x = 0.28;
+  scene.add(cone);
+}
+
+// =============================================================================
+// 5. TECHNIQUE 1: SINGLE-BATCH INSTANCED SPRITE-STACKED GARGOYLES (Sculta Z-Slice)
+// Solves traditional per-slice draw-call bloat via InstancedMesh (`1` WebGL draw call
+// for 12 gargoyles x 24 slices = 288 stacked sprite planes along the viaduct!)
+// =============================================================================
+const STACK_LAYERS = 24;
+const GARGOYLE_COUNT = 12;
+const stackTex = new THREE.TextureLoader().load('./assets/gargoyle_stack.png');
+stackTex.magFilter = THREE.NearestFilter;
+stackTex.minFilter = THREE.NearestFilter;
+
+const quadGeo = new THREE.PlaneGeometry(3.8, 3.8);
+quadGeo.rotateX(-Math.PI / 2); // horizontal Z-slice stack along world Y!
+const sliceOffsets = new Float32Array(GARGOYLE_COUNT * STACK_LAYERS);
+const sliceAnchors = new Float32Array(GARGOYLE_COUNT * STACK_LAYERS * 3);
+const sliceGeo = quadGeo.clone();
+const stackMat = new THREE.ShaderMaterial({
+  transparent: false,
+  alphaTest: 0.5,
+  side: THREE.DoubleSide,
+  uniforms: { uSheet: { value: stackTex }, uTime: { value: 0 } },
+  vertexShader: `
+    attribute float aLayerIdx;
+    attribute float aYawSpeed;
+    varying vec2 vUv;
+    varying float vLayerIdx;
+    uniform float uTime;
+    void main() {
+      vUv = uv;
+      vLayerIdx = aLayerIdx;
+      // Rotate each slice cleanly around local origin (sprite-stack 360 rotation!)
+      float ang = uTime * aYawSpeed;
+      float c = cos(ang), s = sin(ang);
+      vec3 lp = position;
+      vec3 rotP = vec3(lp.x * c - lp.z * s, lp.y, lp.x * s + lp.z * c);
+      vec4 wp = instanceMatrix * vec4(rotP, 1.0);
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D uSheet;
+    varying vec2 vUv;
+    varying float vLayerIdx;
+    void main() {
+      float u = (vLayerIdx + vUv.x) / ${STACK_LAYERS}.0;
+      vec4 tex = texture2D(uSheet, vec2(u, vUv.y));
+      if (tex.a < 0.5) discard;
+      gl_FragColor = vec4(tex.rgb * 1.15, 1.0);
+    }
+  `,
+});
+
+const stackMesh = new THREE.InstancedMesh(sliceGeo, stackMat, GARGOYLE_COUNT * STACK_LAYERS);
+const layerAttr = new Float32Array(GARGOYLE_COUNT * STACK_LAYERS);
+const yawAttr = new Float32Array(GARGOYLE_COUNT * STACK_LAYERS);
+const dummy = new THREE.Object3D();
+let sIdx = 0;
+for (let g = 0; g < 6; g++) {
+  for (const side of [-1, 1]) {
+    const gx = side * 3.15;
+    const gz = 21.75 + g * 7.5;
+    const baseY = 1.65;
+    for (let l = 0; l < STACK_LAYERS; l++) {
+      dummy.position.set(gx, baseY + l * 0.145, gz);
+      dummy.rotation.set(0, side < 0 ? 0.35 : -0.35, 0);
+      dummy.updateMatrix();
+      stackMesh.setMatrixAt(sIdx, dummy.matrix);
+      layerAttr[sIdx] = l;
+      yawAttr[sIdx] = 0.55 * side;
+      sIdx++;
+    }
+  }
+}
+sliceGeo.setAttribute('aLayerIdx', new THREE.InstancedBufferAttribute(layerAttr, 1));
+sliceGeo.setAttribute('aYawSpeed', new THREE.InstancedBufferAttribute(yawAttr, 1));
+stackMesh.instanceMatrix.needsUpdate = true;
+stackMesh.frustumCulled = false;
+scene.add(stackMesh);
+
+// =============================================================================
+// 6. TECHNIQUE 2A: 1,500-CREATURE PROCEDURAL MOUNTAIN CRAWLING SWARM (No Keyframes!)
+// Every worm/crawler evaluates continuous terrain height, cliff slope tumble vs crawl,
+// sinuous lateral slither + glowing ember-amber carapace eyes (`1` InstancedMesh!).
+// =============================================================================
+const SWARM_COUNT = 1500;
+const SEGMENTS_PER_CRAWLER = 4; // 6,000 live animated body capsules in 1 draw call!
+const crawlerGeo = new THREE.CapsuleGeometry(0.24, 0.48, 4, 6);
+crawlerGeo.rotateX(Math.PI / 2);
+const crawlerMat = new THREE.MeshStandardMaterial({
+  color: 0x090c14,
+  emissive: 0xc23e10,
+  emissiveIntensity: 0.72,
+  roughness: 0.45,
+  metalness: 0.35,
+});
+const swarmMesh = new THREE.InstancedMesh(crawlerGeo, crawlerMat, SWARM_COUNT * SEGMENTS_PER_CRAWLER);
+swarmMesh.frustumCulled = false;
+scene.add(swarmMesh);
+
+// Precompute deterministic initial cliff spawn tracks cascading from peaks into canyon water!
+const swarmData = [];
+for (let c = 0; c < SWARM_COUNT; c++) {
+  const flank = (c % 2 === 0) ? -1 : 1;
+  const startX = flank * (30.0 + hash2(c, 11.1) * 95.0);
+  const startZ = -70.0 + hash2(c, 22.3) * 165.0;
+  const speed = 3.2 + hash2(c, 33.7) * 5.8;
+  const phase = hash2(c, 44.9) * 18.0;
+  const scale = 0.55 + hash2(c, 55.2) * 0.95;
+  swarmData.push({ flank, startX, startZ, speed, phase, scale });
+}
+
+// =============================================================================
+// 7. TECHNIQUE 2B: RAIN WORLD HERO CLIMBERS (2-Circle Distance Constraint +
+// Anchor-Seeking Tentacles Scaling Gravity by Contact Grip Count!)
+// Simulated procedurally over fixed dt=1/60 steps so tSec is 100% deterministic!
+// =============================================================================
+const HERO_CLIMBERS = 14;
+const TENTACLES_PER_HERO = 6;
+const TENTACLE_SEGS = 6;
+const climbers = [];
+
+const bodyCircleGeo = new THREE.SphereGeometry(0.75, 12, 10);
+const bodyMat = new THREE.MeshStandardMaterial({ color: 0x0b0e17, emissive: 0x6e2408, emissiveIntensity: 0.55, roughness: 0.38, metalness: 0.4 });
+const bodyMeshes = new THREE.InstancedMesh(bodyCircleGeo, bodyMat, HERO_CLIMBERS * 2);
+bodyMeshes.frustumCulled = false;
+scene.add(bodyMeshes);
+
+const tentSegGeo = new THREE.CylinderGeometry(0.11, 0.17, 1.0, 6);
+const tentMat = new THREE.MeshStandardMaterial({ color: 0x121622, emissive: 0xaa4414, emissiveIntensity: 0.48, roughness: 0.45 });
+const tentacleMeshes = new THREE.InstancedMesh(tentSegGeo, tentMat, HERO_CLIMBERS * TENTACLES_PER_HERO * TENTACLE_SEGS);
+tentacleMeshes.frustumCulled = false;
+scene.add(tentacleMeshes);
+
+function initClimbers() {
+  climbers.length = 0;
+  for (let h = 0; h < HERO_CLIMBERS; h++) {
+    const side = (h % 2 === 0) ? -1 : 1;
+    // Place hero climbers latched directly ON rocky canyon cliffs flanking viaduct (y = surfY + 1.5m)
+    const sx = side * (28.0 + (h % 4) * 8.0);
+    const sz = 14.0 + Math.floor(h / 2) * 9.0;
+    const sy = terrainHeight(sx, sz) + 1.4;
+    const p1 = new THREE.Vector3(sx, sy, sz);
+    const p2 = new THREE.Vector3(sx - side * 1.2, terrainHeight(sx - side * 1.2, sz - 0.8) + 1.6, sz - 0.8);
+    const tentacles = [];
+    for (let k = 0; k < TENTACLES_PER_HERO; k++) {
+      const ang = (k / TENTACLES_PER_HERO) * Math.PI * 2;
+      tentacles.push({
+        tip: p1.clone().add(new THREE.Vector3(Math.cos(ang) * 3.5, -1.5, Math.sin(ang) * 3.5)),
+        anchor: null,
+        gripTime: (k % 3) * 0.25,
+        angle: ang,
+      });
+    }
+    climbers.push({
+      p1, old1: p1.clone(),
+      p2, old2: p2.clone(),
+      side,
+      tentacles,
+      attachedCount: 0,
+    });
+  }
+}
+
+function stepClimbers(dt) {
+  const REST_DIST = 2.05;
+  const REACH = 6.2;
+  const BASE_G = 14.0;
+  for (const cl of climbers) {
+    // 1) Update tentacles: reach for nearby canyon cliff anchors, grip briefly, then release!
+    let attached = 0;
+    for (let k = 0; k < cl.tentacles.length; k++) {
+      const tk = cl.tentacles[k];
+      const baseOrigin = (k < 3) ? cl.p1 : cl.p2;
+      if (tk.anchor) {
+        tk.gripTime -= dt;
+        const dist = baseOrigin.distanceTo(tk.anchor);
+        if (dist > REACH * 1.15 || tk.gripTime <= 0.0) {
+          tk.anchor = null; // Release stretched grip!
+        } else {
+          tk.tip.copy(tk.anchor);
+          attached++;
+          // Gentle traction pull along canyon descent toward center gorge
+          cl.p1.addScaledVector(tk.anchor.clone().sub(baseOrigin).normalize(), 0.055);
+        }
+      }
+      if (!tk.anchor) {
+        // Search forward-downward slope for cliff surface anchor point!
+        const reachAngle = tk.angle + Math.sin(cl.p1.x * 0.4) * 0.5;
+        const probeX = baseOrigin.x + Math.cos(reachAngle) * 3.6 - cl.side * 1.2;
+        const probeZ = baseOrigin.z + Math.sin(reachAngle) * 3.4;
+        const surfY = terrainHeight(probeX, probeZ);
+        const surfPt = new THREE.Vector3(probeX, surfY, probeZ);
+        const dSurf = baseOrigin.distanceTo(surfPt);
+        if (dSurf <= REACH && tk.gripTime <= -0.15) {
+          tk.anchor = surfPt;
+          tk.gripTime = 0.45 + (k % 3) * 0.25;
+          tk.tip.copy(surfPt);
+          attached++;
+        } else {
+          tk.gripTime -= dt;
+          const desiredTip = baseOrigin.clone().add(new THREE.Vector3(Math.cos(reachAngle) * 3.2 - cl.side * 1.0, -2.0, Math.sin(reachAngle) * 3.0));
+          tk.tip.lerp(desiredTip, 0.28);
+        }
+      }
+    }
+    cl.attachedCount = attached;
+
+    // 2) Rain World Rule: More anchor points in contact -> less gravity pulls body down!
+    const gripFactor = Math.min(1.0, attached / 4.0);
+    const effG = BASE_G * (1.0 - 0.82 * gripFactor);
+    const driftDirX = -cl.side * (1.8 + 3.2 * gripFactor);
+
+    for (const [p, old] of [[cl.p1, cl.old1], [cl.p2, cl.old2]]) {
+      const vx = (p.x - old.x) * 0.94;
+      const vy = (p.y - old.y) * 0.94;
+      const vz = (p.z - old.z) * 0.94;
+      old.copy(p);
+      p.x += vx + driftDirX * dt * dt * 2.5;
+      p.y += vy - effG * dt * dt;
+      p.z += vz + Math.sin(p.y * 0.25) * dt * 0.08;
+    }
+
+    // 3) Distance constraint between the TWO physics circles (`p1 <-> p2`) + terrain collision!
+    for (let iter = 0; iter < 3; iter++) {
+      const delta = cl.p2.clone().sub(cl.p1);
+      const len = Math.max(delta.length(), 1e-4);
+      const diff = (len - REST_DIST) / len;
+      cl.p1.addScaledVector(delta, 0.5 * diff);
+      cl.p2.addScaledVector(delta, -0.5 * diff);
+
+      for (const p of [cl.p1, cl.p2]) {
+        const ty = terrainHeight(p.x, p.z) + 0.85;
+        if (p.y < ty) {
+          p.y = ty;
+        }
+      }
+    }
+  }
+}
+
+function updateSwarmAndClimbersAtTime(globalT) {
+  // Deterministic replay from t=0 to globalT (fixed 60Hz substeps so any frame jump is bit-identical!)
+  initClimbers();
+  const steps = Math.max(0, Math.round(globalT * 60.0));
+  const dt = 1.0 / 60.0;
+  for (let s = 0; s < steps; s++) stepClimbers(dt);
+
+  // Push Hero 2-circle bodies & curved 6-segment tentacles to InstancedMeshes
+  const bDummy = new THREE.Object3D();
+  const tDummy = new THREE.Object3D();
+  const upVec = new THREE.Vector3(0, 1, 0);
+  let tIdx = 0;
+  for (let h = 0; h < HERO_CLIMBERS; h++) {
+    const cl = climbers[h];
+    bDummy.position.copy(cl.p1); bDummy.scale.setScalar(1.0); bDummy.updateMatrix();
+    bodyMeshes.setMatrixAt(h * 2 + 0, bDummy.matrix);
+    bDummy.position.copy(cl.p2); bDummy.scale.setScalar(0.82); bDummy.updateMatrix();
+    bodyMeshes.setMatrixAt(h * 2 + 1, bDummy.matrix);
+
+    for (let k = 0; k < TENTACLES_PER_HERO; k++) {
+      const tk = cl.tentacles[k];
+      const baseOrigin = (k < 3) ? cl.p1 : cl.p2;
+      const midSag = baseOrigin.clone().lerp(tk.tip, 0.5).add(new THREE.Vector3(0, tk.anchor ? 0.65 : -0.75, 0));
+      let prev = baseOrigin;
+      for (let sg = 1; sg <= TENTACLE_SEGS; sg++) {
+        const u = sg / TENTACLE_SEGS;
+        // Quadratic Bezier tentacle curve
+        const a = baseOrigin.clone().lerp(midSag, u);
+        const b = midSag.clone().lerp(tk.tip, u);
+        const cur = a.lerp(b, u);
+        const segVec = cur.clone().sub(prev);
+        const segLen = Math.max(segVec.length(), 1e-4);
+        tDummy.position.copy(prev).addScaledVector(segVec, 0.5);
+        tDummy.quaternion.setFromUnitVectors(upVec, segVec.divideScalar(segLen));
+        tDummy.scale.set(1.0 - 0.5 * u, segLen, 1.0 - 0.5 * u);
+        tDummy.updateMatrix();
+        tentacleMeshes.setMatrixAt(tIdx++, tDummy.matrix);
+        prev = cur;
+      }
+    }
+  }
+  bodyMeshes.instanceMatrix.needsUpdate = true;
+  tentacleMeshes.instanceMatrix.needsUpdate = true;
+
+  // Update 1,500-crawler mountain tide cascading down canyon slopes & gripping ledges
+  const sDummy = new THREE.Object3D();
+  let mIdx = 0;
+  for (let c = 0; c < SWARM_COUNT; c++) {
+    const sd = swarmData[c];
+    const tLoop = ((globalT * sd.speed + sd.phase) % 18.0);
+    const march = tLoop * 2.8;
+    for (let sg = 0; sg < SEGMENTS_PER_CRAWLER; sg++) {
+      const m = Math.max(0.0, march - sg * 0.95);
+      // Cascade from mountain flank down toward canyon bottom
+      const wx = sd.startX - sd.flank * m * 0.92 + Math.sin(globalT * 6.5 + sd.phase + sg * 0.85) * 0.45;
+      const wz = sd.startZ + Math.cos(sd.phase + sg * 0.4) * 1.8;
+      const wy = Math.max(-13.0, terrainHeight(wx, wz) + 0.35 + (m > 28.0 ? Math.abs(Math.sin(m * 0.4)) * 0.6 : 0.0));
+      const nrm = terrainNormal(wx, wz);
+      sDummy.position.set(wx, wy, wz);
+      sDummy.quaternion.setFromUnitVectors(upVec, nrm);
+      const tapering = 1.0 - sg * 0.16;
+      sDummy.scale.setScalar(sd.scale * tapering);
+      sDummy.updateMatrix();
+      swarmMesh.setMatrixAt(mIdx++, sDummy.matrix);
+    }
+  }
+  swarmMesh.instanceMatrix.needsUpdate = true;
+}
+
+// 8. Load Massive Sculta GLB
+let astrolabeNode = null;
+const glbReadyPromise = (async () => {
+  const gltf = await new GLTFLoader().loadAsync('./assets/massive_citadel.glb');
+  const root = gltf.scene;
+  root.traverse((obj) => {
+    if (obj.name && obj.name.includes('astrolabe')) astrolabeNode = obj;
+    if (obj.isMesh) {
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+      if (obj.material && obj.material.isMeshStandardMaterial && (obj.material.name || '').toLowerCase().includes('lantern')) {
+        obj.material.emissiveIntensity = 2.6;
+      }
+    }
+  });
+  scene.add(root);
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
+})();
+
+// 9. AgX Post-Pass (`cinema_shader_pack.js`)
+const SHADER_PACK_BODY = CINEMA_GLSL_COMMON.replace('#version 300 es', '').replace('precision highp float;', '');
+const postScene = new THREE.Scene();
+const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const postMat = new THREE.ShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  depthTest: false,
+  depthWrite: false,
+  uniforms: { tDiffuse: { value: rtTarget.texture }, uFrame: { value: 0 }, uResolution: { value: new THREE.Vector2(initW, initH) } },
+  vertexShader: `out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+  fragmentShader: `
+    ${SHADER_PACK_BODY}
+    in vec2 vUv; out vec4 outColor; uniform sampler2D tDiffuse; uniform float uFrame; uniform vec2 uResolution;
+    void main() {
+      vec3 col = texture(tDiffuse, vUv).rgb;
+      vec3 bloom = vec3(0.0);
+      vec2 px = vec2(4.0) / uResolution;
+      for (int i = 0; i < 8; i++) {
+        float ang = float(i) * 0.785398;
+        vec2 off = vec2(cos(ang), sin(ang)) * px;
+        vec3 s1 = texture(tDiffuse, clamp(vUv + off, 0.001, 0.999)).rgb;
+        float b1 = max(dot(s1, vec3(0.3, 0.6, 0.1)) - 2.15, 0.0);
+        bloom += s1 * b1 * 0.045;
+      }
+      col += clamp(bloom, 0.0, 0.45) * vec3(1.0, 0.68, 0.30);
+      col = opticalDepthVignette(col, vUv, vec3(0.008, 0.011, 0.020), 0.34);
+      col = agxToneMap(col, 1.18);
+      col = filmGrainDither(col, gl_FragCoord.xy, uint(uFrame), 2026U, 0.011);
+      outColor = vec4(col, 1.0);
+    }
+  `,
+});
+postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat));
+
+// 10. Camera Path sweeping past Viaduct Gargoyles -> Cliff Crawlers -> Cathedral Spire
+const camCurvePos = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-18.0,  7.5, 76.0),  // 0.0s: viaduct sprite-stacked gargoyles + flanking cliff crawlers
+  new THREE.Vector3( 30.0, 22.0, 68.0),  // 2.2s: wide low sweep with full astrolabe headroom
+  new THREE.Vector3( 82.0, 46.0, 42.0),  // 4.5s: wide orbit around flying buttresses + full astrolabe headroom
+  new THREE.Vector3( 46.0, 58.0,-42.0),  // 6.8s: golden twilight rim behind spire
+  new THREE.Vector3(-32.0, 66.0,-62.0),  // 9.0s: dramatic wide valley view
+]);
+const camCurveTgt = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-2.0, 17.5, 16.0),
+  new THREE.Vector3( 8.0, 22.5, 18.0),
+  new THREE.Vector3( 0.0, 26.0,  4.0),
+  new THREE.Vector3( 0.0, 28.0,  0.0),
+  new THREE.Vector3( 0.0, 25.0,  5.0),
+]);
+
+let lastW = initW, lastH = initH;
+window.renderAt = async function(tSec, env) {
+  await glbReadyPromise;
+  const w = (env && env.width) ? env.width : (window.innerWidth || initW);
+  const h = (env && env.height) ? env.height : (window.innerHeight || initH);
+  if (w !== lastW || h !== lastH) {
+    renderer.setSize(w, h, false);
+    rtTarget.setSize(w, h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    postMat.uniforms.uResolution.value.set(w, h);
+    lastW = w; lastH = h;
+  }
+
+  const pObj = (env && env.params) ? env.params : (window.__VPH_PARAMS || {});
+  const globalT = Number(pObj.tOffset || 0.0) + tSec;
+  const totalDur = Number(pObj.totalDur || (env && env.duration) || 9.0);
+  const u = Math.min(1.0, Math.max(0.0, globalT / totalDur));
+  const ease = u * u * (3.0 - 2.0 * u);
+
+  camera.position.copy(camCurvePos.getPoint(ease));
+  camera.lookAt(camCurveTgt.getPoint(ease));
+
+  skyMat.uniforms.uTime.value = globalT;
+  waterMat.uniforms.uTime.value = globalT;
+  waterMat.uniforms.uCamPos.value.copy(camera.position);
+  rayMat.uniforms.uTime.value = globalT;
+  stackMat.uniforms.uTime.value = globalT;
+  postMat.uniforms.uFrame.value = Math.round(globalT * 24);
+  if (astrolabeNode) astrolabeNode.rotation.y = globalT * 0.45;
+  beaconLight.intensity = 1750 + Math.sin(globalT * 5.0) * 260;
+
+  updateSwarmAndClimbersAtTime(globalT);
+
+  renderer.setRenderTarget(rtTarget);
+  renderer.render(scene, camera);
+  renderer.setRenderTarget(null);
+  renderer.render(postScene, postCam);
+};
+
+glbReadyPromise.then(() => window.renderAt(0.0, { width: initW, height: initH, duration: 9.0 }));
+</script>
+</body>
+</html>

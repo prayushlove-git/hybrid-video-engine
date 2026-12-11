@@ -1,0 +1,41 @@
+schema_version: "3.0.0"
+token_budget_turn1_ceiling: 1800
+runtime_standards:
+  video_fps: 24
+  resolution: "1920x1080"
+  pixel_format: "yuv420p"
+  audio_sample_rate_hz: 48000
+  audio_lufs: "-14.0 +/- 0.5 LUFS (two-pass linear loudnorm -> aresample=48000)"
+  audio_true_peak_dbtp: -1.0
+  api_version: "v1beta"
+  vram_free_mb_min: 2600
+  disk_free_gb_min: 15
+  gpu_temp_halt_c: 80
+  max_repo_file_mb: 2
+  banned:
+    - "edge-tts"
+    - "atempo on TTS"
+    - "pre-loudnorm 96kHz upsampling"
+    - "synthetic pure-sine >= 500 Hz"
+    - "broken hyperframes / glaxnimate / uninstalled whisperx or manim-ce claims"
+    - "raw #000000 / #FFFFFF cycloramas"
+    - "hardcoded host or user home paths"
+permanent_laws:
+  - id: LAW-1
+    title: "Truthfulness & Evidence Before Assertions"
+    rule: "Never claim PASS, Done, or Ready without real exit-code-0 verification (core/self_check.py, core/doctor.py, or pytest). Never mock passes or cite quarantined benchmarks."
+  - id: LAW-2
+    title: "Explicit Approval Gate"
+    rule: "Present a concise plan and full-stop before multi-file edits, ledger mutations, or bulk renders until the user replies APPROVED."
+  - id: LAW-3
+    title: "Two-Failure Stop Rule"
+    rule: "Halt immediately on a second consecutive command/script failure, report root cause concisely, and ask for direction."
+  - id: LAW-4
+    title: "Zero Secret & PII Persistence"
+    rule: "Never print, log, or commit raw API keys, tokens, or personal emails; load credentials only via gitignored .env or config/api_keys_vault.json."
+  - id: LAW-5
+    title: "Zero-Token Brain Lookup Order"
+    rule: "Route via factories/brain_router.py (<50ms) -> scoped Graphify/Zword -> Factory parts shelf & vault/story_rag.db (FTS5) -> Context7/Agent Reach on cache miss only."
+  - id: LAW-6
+    title: "Portable Paths, License Purity & 2 MB Guard"
+    rule: "Resolve all paths via core/paths.py. Keep core dual-licensed MIT OR Apache-2.0 (GPL tools out-of-process only; CC-BY-NC-4.0 opt-in --with-nc-styles only) and all tracked files <= 2 MB."

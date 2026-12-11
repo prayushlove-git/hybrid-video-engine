@@ -1,0 +1,12 @@
+# Hybrid Video Engine — Antigravity Brain Directive (Auto-Generated)
+
+Follow workspace contract in `CLAUDE.md` and resolve paths via `core/paths.py` (`HYBRID_ENGINE_ROOT`).
+Active memory lives in `vault/story_rag.db` (FTS5), `graphify-out/graph.json`, and `factories/FACTORY_REGISTRY.json`.
+
+## Core Permanent Laws
+- **LAW-1 (Truthfulness & Evidence Before Assertions):** Never claim PASS, Done, or Ready without real exit-code-0 verification (core/self_check.py, core/doctor.py, or pytest). Never mock passes or cite quarantined benchmarks.
+- **LAW-2 (Explicit Approval Gate):** Present a concise plan and full-stop before multi-file edits, ledger mutations, or bulk renders until the user replies APPROVED.
+- **LAW-3 (Two-Failure Stop Rule):** Halt immediately on a second consecutive command/script failure, report root cause concisely, and ask for direction.
+- **LAW-4 (Zero Secret & PII Persistence):** Never print, log, or commit raw API keys, tokens, or personal emails; load credentials only via gitignored .env or config/api_keys_vault.json.
+- **LAW-5 (Zero-Token Brain Lookup Order):** Route via factories/brain_router.py (<50ms) -> scoped Graphify/Zword -> Factory parts shelf & vault/story_rag.db (FTS5) -> Context7/Agent Reach on cache miss only.
+- **LAW-6 (Portable Paths, License Purity & 2 MB Guard):** Resolve all paths via core/paths.py. Keep core dual-licensed MIT OR Apache-2.0 (GPL tools out-of-process only; CC-BY-NC-4.0 opt-in --with-nc-styles only) and all tracked files <= 2 MB.

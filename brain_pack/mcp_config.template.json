@@ -1,0 +1,37 @@
+{
+  "_comment": "Rendered by `python -m hybrid_engine bootstrap --init-brain` into <GEMINI_HOME>/config/mcp_config.json (never commit secrets).",
+  "mcpServers": {
+    "graphify": {
+      "command": "{PYTHON_EXE}",
+      "args": ["-m", "graphify.serve", "{ENGINE_ROOT}/graphify-out/graph.json"],
+      "env": {
+        "HYBRID_ENGINE_ROOT": "{ENGINE_ROOT}"
+      }
+    },
+    "zword": {
+      "command": "zword-mcp",
+      "args": [
+        "--store", "{ENGINE_ROOT}/build/zword/store",
+        "--import-root", "{ENGINE_ROOT}/tools/bin"
+      ]
+    },
+    "caulker": {
+      "command": "{TOOLS_BIN}/caulker-mcp{EXE}",
+      "args": []
+    },
+    "wrong-planner": {
+      "command": "{PYTHON_EXE}",
+      "args": [
+        "{ENGINE_ROOT}/tools/external/wrong-planner/gateway.py",
+        "--output", "{ENGINE_ROOT}/work/wrong_planner_mcp"
+      ]
+    },
+    "sfx-vault": {
+      "command": "{PYTHON_EXE}",
+      "args": ["{ENGINE_ROOT}/tools/sfx_vault_mcp/server.py"],
+      "env": {
+        "HYBRID_ENGINE_ROOT": "{ENGINE_ROOT}"
+      }
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "schema_version": "2.0.0",
+  "slot_count": 7,
+  "slots": {
+    "a": {"slot_id": "slot_1", "role": "primary_production", "billing_tier": "paid_or_primary", "cdp_port": 9221},
+    "b": {"slot_id": "slot_2", "role": "vision_and_audit", "billing_tier": "free", "cdp_port": 9222},
+    "c": {"slot_id": "slot_3", "role": "tts_and_audio", "billing_tier": "free", "cdp_port": 9223},
+    "d": {"slot_id": "slot_4", "role": "story_and_contracts", "billing_tier": "free", "cdp_port": 9224},
+    "e": {"slot_id": "slot_5", "role": "qa_failover", "billing_tier": "free", "cdp_port": 9225},
+    "f": {"slot_id": "slot_6", "role": "media_ingest_search", "billing_tier": "free", "cdp_port": 9226},
+    "g": {"slot_id": "slot_7", "role": "overflow_reserve", "billing_tier": "free", "cdp_port": 9227}
+  },
+  "verified_2026_models": {
+    "text_json": ["gemini-4-hydrogen", "gemini-4-neon", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"],
+    "vision_qa": ["gemini-3.6-flash", "gemini-3.5-flash-lite"],
+    "decision": ["gemini-decision-1", "gemini-3.5-flash-lite"],
+    "tts": ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"],
+    "image": ["gemini-nano-banana-2.1"],
+    "video": ["gemini-omni-1.2-flash"],
+    "music": ["lyria-realtime-exp"]
+  }
+}

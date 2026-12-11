@@ -1,0 +1,1251 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Prayush Persistent Earth Game + Mega Sanctuary</title>
+<style>
+  html, body { margin:0; padding:0; width:100vw; height:100vh; overflow:hidden; background:#03060c; font-family: system-ui, -apple-system, sans-serif; color:#e2e8f0; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:fixed; top:14px; left:14px; z-index:20; background:rgba(8,12,22,0.84); border:1px solid rgba(148,163,184,0.28); border-radius:10px; padding:12px 14px; width:295px; font-size:12px; }
+  #hud h3 { margin:0 0 8px 0; font-size:13px; color:#f8fafc; letter-spacing:0.4px; }
+  #hud .row { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  #hud button { background:#1e293b; color:#e2e8f0; border:1px solid #334155; border-radius:6px; padding:5px 8px; cursor:pointer; font-size:11px; }
+  #hud button:hover { background:#334155; border-color:#f59e0b; }
+  #hud .stats { font-family:monospace; font-size:11px; color:#93c5fd; margin-top:6px; line-height:1.45; }
+  #portalOverlay { display:none; position:fixed; inset:0; z-index:40; background:#03060c; }
+  #portalOverlay iframe { width:100%; height:100%; border:0; }
+  #portalBar { position:fixed; top:14px; right:14px; z-index:45; display:flex; gap:8px; align-items:center; background:rgba(8,12,22,0.92); border:1px solid #f59e0b; border-radius:8px; padding:8px 12px; font-size:12px; }
+  #portalBar button { background:#f59e0b; color:#0f172a; font-weight:700; border:0; border-radius:6px; padding:6px 10px; cursor:pointer; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "/examples/massive_citadel_v2/web/vendor/three.module.js",
+    "three/addons/postprocessing/Pass.js": "/world/vendor/Pass.js",
+    "@sparkjsdev/spark": "/world/vendor/spark.module.js"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="app"></canvas>
+<div id="hud">
+  <h3>PRAYUSH EARTH GAME // PERSISTENT WORLD</h3>
+  <div style="opacity:0.8">WASD: Fly | Drag: Look | Scroll: Orbit &lt;-&gt; Ground</div>
+  <div class="stats" id="telemetry">Loading Earth...</div>
+  <div class="row" id="studioBtns"></div>
+  <div class="row">
+    <button id="btnDive">Skydive Drop</button>
+    <button id="btnExplainers">Toggle Explainers</button>
+    <button id="btnPortal">Open 2D Portal</button>
+    <button id="btnPin">+ Pin Studio Here</button>
+    <button id="btnSave">Save + Vault Sync</button>
+  </div>
+</div>
+<div id="portalOverlay">
+  <div id="portalBar">
+    <span id="portalTitle">Portal</span>
+    <button id="btnBackEarth">Back to Earth</button>
+  </div>
+  <iframe id="portalFrame" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from '/examples/massive_citadel_v2/web/vendor/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from '/world/vendor/meshopt_decoder.module.js';
+import { SparkRenderer, SplatMesh } from '@sparkjsdev/spark';
+import { CINEMA_GLSL_COMMON } from '/shaders/cinema_shader_pack.js';
+import { PLANET_SKY_CLOUDS_GLSL } from '/factories/F1_World_And_Game_Stage/parts/sky_clouds/planet_sky_clouds.glsl.js';
+import { SPLINE_RIVER_WATER_GLSL } from '/factories/F1_World_And_Game_Stage/parts/rivers_sea/spline_river_water.glsl.js';
+import { FAST_SDF_AO_AND_TRIPLANAR_GLSL } from '/factories/F1_World_And_Game_Stage/parts/pbr_materials/fast_sdf_ao_and_triplanar.glsl.js';
+import { createAcUnityCrowdRings, createSdfWindBoxGizmo } from '/factories/F1_World_And_Game_Stage/parts/explainer_overlays/world_explainer_visualizers.js';
+
+const params = new URLSearchParams(location.search);
+const isCapture = params.get('capture') === '1' || !!window.__VPH_PARAMS;
+if (isCapture) document.getElementById('hud').style.display = 'none';
+
+const canvas = document.getElementById('app');
+const initW = window.innerWidth || 1920;
+const initH = window.innerHeight || 1080;
+
+// Reversed Depth Buffer preserves Early-Z performance while giving razor-sharp depth from 100 km orbit to 1 m room interiors!
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, reversedDepthBuffer: true, powerPreference: 'high-performance' });
+renderer.setSize(initW, initH, false);
+renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const rtTarget = new THREE.WebGLRenderTarget(initW, initH, {
+  type: THREE.HalfFloatType,
+  minFilter: THREE.LinearFilter,
+  magFilter: THREE.LinearFilter,
+  depthBuffer: true,
+});
+
+const scene = new THREE.Scene();
+const worldGroup = new THREE.Group(); // Floating Origin translation root
+scene.add(worldGroup);
+const spark = new SparkRenderer({ renderer, autoUpdate: !isCapture });
+scene.add(spark);
+
+const worldRes = await fetch('/world/earth_world.json');
+const worldData = await worldRes.json();
+const R = Number(worldData.planet.radius_m || 63710);
+
+const camera = new THREE.PerspectiveCamera(50, initW / initH, 0.35, 420000);
+// Align Golden-Hour sun to illuminate target studio's hemisphere + mountain ridges cleanly (no midnight void!)
+const primaryDef = (worldData.studios || [])[0] || { lat: 28.61, lon: 77.20 };
+const pPhi = primaryDef.lat * Math.PI / 180, pLam = primaryDef.lon * Math.PI / 180;
+const pUp = new THREE.Vector3(Math.cos(pPhi) * Math.cos(pLam), Math.sin(pPhi), Math.cos(pPhi) * Math.sin(pLam)).normalize();
+const pEast = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), pUp).normalize();
+const pNorth = new THREE.Vector3().crossVectors(pUp, pEast).normalize();
+const sunDir = pUp.clone().multiplyScalar(0.54).addScaledVector(pEast, 0.68).addScaledVector(pNorth, 0.49).normalize();
+
+// 1. Dynamic Physical Rayleigh/Mie Sky Dome + Planetary Cloud Wisps (PLANET_SKY_CLOUDS_GLSL)
+const skyUniforms = {
+  uTime: { value: 0 },
+  uSunDir: { value: sunDir },
+  uPlanetRadius: { value: R },
+  uCloudBottomM: { value: 1800.0 },
+  uCloudTopM: { value: 4400.0 },
+  uCloudCoverage: { value: 0.56 },
+  uCamAbs: { value: new THREE.Vector3() },
+  uUp: { value: new THREE.Vector3(0, 1, 0) },
+};
+const skyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(320000, 48, 32),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: skyUniforms,
+    vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `
+      varying vec3 vDir;
+      uniform vec3 uCamAbs;
+      uniform vec3 uUp;
+      ${PLANET_SKY_CLOUDS_GLSL}
+      float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+      void main() {
+        vec3 dir = normalize(vDir);
+        float altM = max(length(uCamAbs) - uPlanetRadius, 0.0);
+        float altFactor = smoothstep(3500.0, 22000.0, altM);
+        vec3 base = evalPhysicalAtmosphere(dir, uCamAbs, uSunDir);
+        // Deepen high-altitude cosmic blackness so space limb pops cleanly against stars
+        vec3 deepSpace = vec3(0.008, 0.015, 0.036);
+        base = mix(base, deepSpace, altFactor * 0.88);
+        if (altM < 9000.0 && dot(dir, uUp) > 0.02) {
+          vec4 cld = evalVolumetricCloudRaymarch(uCamAbs, dir, 14000.0, uSunDir);
+          base = mix(base, cld.rgb, cld.a * (1.0 - altFactor) * 0.78);
+        }
+        float st = step(0.9972, h3(floor(dir * 250.0))) * smoothstep(0.28, 0.85, altFactor);
+        base += vec3(0.90, 0.95, 1.0) * st * 0.95;
+        gl_FragColor = vec4(base, 1.0);
+      }
+    `,
+  })
+);
+scene.add(skyDome);
+
+// Golden-Hour Directional Sun + Rim Fill
+const sunLight = new THREE.DirectionalLight(0xffcb88, 2.8);
+sunLight.position.copy(sunDir).multiplyScalar(140);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.left = -220; sunLight.shadow.camera.right = 220;
+sunLight.shadow.camera.top = 220; sunLight.shadow.camera.bottom = -220;
+sunLight.shadow.camera.near = 10; sunLight.shadow.camera.far = 420;
+sunLight.shadow.bias = -0.0005;
+scene.add(sunLight);
+scene.add(sunLight.target);
+scene.add(new THREE.HemisphereLight(0x6d9eeb, 0x161922, 0.92));
+
+// Deterministic Noise & Spherical Frame Math
+function hash3(x, y, z) {
+  const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+function noise3(x, y, z) {
+  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+  const fx = x - ix, fy = y - iy, fz = z - iz;
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy), uz = fz * fz * (3 - 2 * fz);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  return lerp(
+    lerp(lerp(hash3(ix, iy, iz), hash3(ix + 1, iy, iz), ux), lerp(hash3(ix, iy + 1, iz), hash3(ix + 1, iy + 1, iz), ux), uy),
+    lerp(lerp(hash3(ix, iy, iz + 1), hash3(ix + 1, iy, iz + 1), ux), lerp(hash3(ix, iy + 1, iz + 1), hash3(ix + 1, iy + 1, iz + 1), ux), uy),
+    uz
+  );
+}
+function fbm3(x, y, z, oct = 4) {
+  let v = 0, a = 0.5;
+  for (let i = 0; i < oct; i++) { v += a * noise3(x, y, z); x *= 2.07; y *= 2.07; z *= 2.07; a *= 0.5; }
+  return v;
+}
+function latLonToNormal(latDeg, lonDeg) {
+  const phi = latDeg * Math.PI / 180;
+  const lam = lonDeg * Math.PI / 180;
+  return new THREE.Vector3(Math.cos(phi) * Math.cos(lam), Math.sin(phi), Math.cos(phi) * Math.sin(lam)).normalize();
+}
+function surfaceBasis(normal) {
+  const worldUp = Math.abs(normal.y) > 0.96 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+  const east = new THREE.Vector3().crossVectors(worldUp, normal).normalize();
+  const north = new THREE.Vector3().crossVectors(normal, east).normalize();
+  return new THREE.Matrix4().makeBasis(east, normal, north.clone().negate());
+}
+
+// 1. Unified Cube-Sphere Elevation + Ocean + Atmosphere (Zero Separate Patch Seam!)
+function smoothstep(e0, e1, x) {
+  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+  return t * t * (3 - 2 * t);
+}
+
+function localValleyOffset(lx, lz, padRadius, latSeed) {
+  const d = Math.hypot(lx, lz);
+  const gorgeCurve = Math.sin(lx * 0.0045) * 42.0 + lz + 38.0;
+  const riverCanyon = -28.0 * Math.exp(-(gorgeCurve * gorgeCurve) / (2.0 * 32.0 * 32.0));
+  const f1 = fbm3(lx * 0.0014 + latSeed, 0.4, lz * 0.0014 - latSeed, 4);
+  const f2 = fbm3(lx * 0.0065 + 4.1, 1.2, lz * 0.0065 + 2.7, 3);
+  const ridge = Math.pow(Math.max(0, 1.0 - Math.abs(f2 * 2.0 - 1.0)), 2.0) * 195.0;
+  const rawHills = Math.pow(Math.max(0, f1 - 0.14), 1.4) * 220.0 + ridge * 0.65 + riverCanyon;
+  const northSaddle = lz < 0 ? (0.30 + 0.70 * Math.min(1.0, Math.abs(lx) / 340.0)) : 1.0;
+  const flattenPad = Math.min(1, Math.max(0, (d - padRadius * 1.15) / 140.0));
+  return flattenPad * flattenPad * rawHills * northSaddle;
+}
+
+const studioMeta = worldData.studios.map(st => {
+  const sDir = latLonToNormal(st.lat, st.lon);
+  const basis = surfaceBasis(sDir);
+  const eAxis = new THREE.Vector3().setFromMatrixColumn(basis, 0);
+  const nAxis = new THREE.Vector3().setFromMatrixColumn(basis, 2);
+  const baseElev = st.id.includes('himalaya') ? 1650.0 : 320.0;
+  return { st, sDir, basis, eAxis, nAxis, baseElev };
+});
+
+function unifiedElevation(dirVec) {
+  const cont = fbm3(dirVec.x * 2.4 + 1.3, dirVec.y * 2.4 + 0.7, dirVec.z * 2.4 + 2.1, 4);
+  const ridge = Math.pow(Math.max(0, 1.0 - Math.abs(fbm3(dirVec.x * 9.5, dirVec.y * 9.5, dirVec.z * 9.5, 3) * 2.0 - 1.0)), 2.2);
+  let nearBonus = 0.0;
+  for (const m of studioMeta) {
+    nearBonus = Math.max(nearBonus, smoothstep(0.94, 0.999, dirVec.dot(m.sDir)));
+  }
+  const land = (cont - 0.44) + 0.16 * nearBonus + ridge * 0.24 * Math.max(0.0, cont - 0.36);
+  let elev = land <= 0.0 ? (-48.0 - 48.0 * smoothstep(0.0, 0.08, -land)) : Math.min(2600.0, 12.0 + land * 1420.0 + ridge * 580.0);
+
+  let bestM = null, bestArc = 1e9;
+  for (const m of studioMeta) {
+    const arcDist = dirVec.angleTo(m.sDir) * R;
+    if (arcDist < bestArc) { bestArc = arcDist; bestM = m; }
+  }
+  if (bestM && bestArc < 2800.0) {
+    const lx = dirVec.dot(bestM.eAxis) * R;
+    const lz = dirVec.dot(bestM.nAxis) * R;
+    const detail = bestM.baseElev + localValleyOffset(lx, lz, bestM.st.pad_radius_m, bestM.st.lat * 0.1);
+    const w = 1.0 - smoothstep(1100.0, 2800.0, bestArc);
+    elev = elev * (1.0 - w) + detail * w;
+  }
+  return elev;
+}
+
+// 2. Per-Pixel Procedural GLSL Ocean Sphere (SPLINE_RIVER_WATER_GLSL) + Fly-Through Volumetric Cloud Deck
+const oceanMat = new THREE.ShaderMaterial({
+  uniforms: { uTime: skyUniforms.uTime, uSunDir: { value: sunDir } },
+  vertexShader: `varying vec3 vDir; varying vec3 vWorldPos; void main(){ vDir=normalize(position); vec4 wp=modelMatrix*vec4(position,1.0); vWorldPos=wp.xyz; gl_Position=projectionMatrix*viewMatrix*wp; }`,
+  fragmentShader: `
+    varying vec3 vDir; varying vec3 vWorldPos;
+    ${SPLINE_RIVER_WATER_GLSL}
+    void main() {
+      vec3 d = normalize(vDir);
+      vec3 V = normalize(-vWorldPos);
+      vec4 wCol = evalRiverAndOceanWater(d * 600.0, V, vec2(0.72, 0.38), 0.35, 16.0);
+      float ndotl = max(dot(d, uSunDir), 0.0);
+      vec3 sea = wCol.rgb * (0.28 + 0.88 * ndotl);
+      float limb = pow(1.0 - max(dot(d, V), 0.0), 3.0);
+      sea = mix(sea, vec3(0.24, 0.52, 0.88), limb * 0.52 * (0.3 + 0.7 * ndotl));
+      gl_FragColor = vec4(sea, 1.0);
+    }
+  `,
+});
+const oceanMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(R - 18.0, 64), oceanMat);
+worldGroup.add(oceanMesh);
+
+const cloudLayerMesh = new THREE.Mesh(
+  new THREE.IcosahedronGeometry(R + 3050.0, 56),
+  new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: skyUniforms,
+    vertexShader: `varying vec3 vPlanetPos; varying float vViewDist; void main(){ vPlanetPos = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); vViewDist = length(mv.xyz); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `
+      varying vec3 vPlanetPos; varying float vViewDist;
+      ${PLANET_SKY_CLOUDS_GLSL}
+      void main() {
+        float altM = max(length(vPlanetPos) - uPlanetRadius, 0.0);
+        vec3 p = vPlanetPos + vec3(uTime * 22.0, 0.0, uTime * 11.0);
+        float cov = f1CloudFbm(p * 0.00052) * 0.72 + f1Noise3(p * 0.0018) * 0.28;
+        float alpha = smoothstep(1.0 - uCloudCoverage, 1.0 - uCloudCoverage + 0.34, cov);
+        float viewFade = smoothstep(90.0, 650.0, vViewDist);
+        float lit = clamp(dot(normalize(vPlanetPos), uSunDir) * 0.65 + 0.45, 0.12, 1.0);
+        vec3 cCol = mix(vec3(0.38, 0.48, 0.64), vec3(1.02, 0.96, 0.89), smoothstep(0.38, 0.88, cov)) * lit;
+        gl_FragColor = vec4(cCol, alpha * 0.78 * viewFade * clamp(altM / 2000.0, 0.0, 1.0));
+      }
+    `,
+  })
+);
+worldGroup.add(cloudLayerMesh);
+
+// Atmospheric Rayleigh Fresnel Shell (smoothly fades below 20km so canyon skies stay razor crisp!)
+const atmoMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
+  uniforms: { uSun: { value: sunDir }, uFade: { value: 1.0 } },
+  vertexShader: `varying vec3 vNorm; varying vec3 vView; void main(){ vNorm = normalize(mat3(modelMatrix) * normal); vec4 wp = modelMatrix * vec4(position, 1.0); vView = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
+  fragmentShader: `
+    varying vec3 vNorm; varying vec3 vView; uniform vec3 uSun; uniform float uFade;
+    void main() {
+      float rim = pow(clamp(0.70 - dot(-vNorm, vView), 0.0, 1.0), 3.2);
+      float day = clamp(dot(vNorm, uSun) * 0.7 + 0.45, 0.08, 1.0);
+      gl_FragColor = vec4(vec3(0.26, 0.58, 1.0) * rim * day * 0.85 * uFade, rim * day * 0.8 * uFade);
+    }
+  `,
+});
+const atmoMesh = new THREE.Mesh(new THREE.SphereGeometry(R * 1.045, 64, 48), atmoMat);
+worldGroup.add(atmoMesh);
+
+// 2b. Unified Cube-Sphere Quadtree Terrain LOD + Skirted Chunks + Per-Pixel Micro-Strata Material
+const CUBE_FACES = [
+  { n: new THREE.Vector3( 1, 0, 0), u: new THREE.Vector3(0, 0, -1), v: new THREE.Vector3(0, 1, 0) },
+  { n: new THREE.Vector3(-1, 0, 0), u: new THREE.Vector3(0, 0,  1), v: new THREE.Vector3(0, 1, 0) },
+  { n: new THREE.Vector3( 0, 1, 0), u: new THREE.Vector3(1, 0,  0), v: new THREE.Vector3(0, 0,-1) },
+  { n: new THREE.Vector3( 0,-1, 0), u: new THREE.Vector3(1, 0,  0), v: new THREE.Vector3(0, 0, 1) },
+  { n: new THREE.Vector3( 0, 0, 1), u: new THREE.Vector3(1, 0,  0), v: new THREE.Vector3(0, 1, 0) },
+  { n: new THREE.Vector3( 0, 0,-1), u: new THREE.Vector3(-1,0,  0), v: new THREE.Vector3(0, 1, 0) },
+];
+const _dirTmp = new THREE.Vector3();
+function cubeFaceDir(faceIdx, cu, cv, target = new THREE.Vector3()) {
+  const f = CUBE_FACES[faceIdx];
+  return target.copy(f.n).addScaledVector(f.u, cu).addScaledVector(f.v, cv).normalize();
+}
+
+const texLoader = new THREE.TextureLoader();
+const loadRepeatTex = (url, rep = 1, srgb = true) => {
+  const t = texLoader.load(url);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(rep, rep);
+  t.anisotropy = 4;
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  return t;
+};
+const tGrass = loadRepeatTex('/factories/F1_World_And_Game_Stage/parts/pbr_materials/grass004/Grass004_1K-JPG_Color.jpg');
+const tRock = loadRepeatTex('/factories/F1_World_And_Game_Stage/parts/pbr_materials/rock030/Rock030_1K-JPG_Color.jpg');
+const tSand = loadRepeatTex('/factories/F1_World_And_Game_Stage/parts/pbr_materials/pavingstones138/PavingStones138_1K-JPG_Color.jpg');
+const plazaPbrMat = new THREE.MeshStandardMaterial({
+  map: loadRepeatTex('/factories/F1_World_And_Game_Stage/parts/pbr_materials/pavingstones138/PavingStones138_1K-JPG_Color.jpg', 9),
+  normalMap: loadRepeatTex('/factories/F1_World_And_Game_Stage/parts/pbr_materials/pavingstones138/PavingStones138_1K-JPG_NormalGL.jpg', 9, false),
+  roughnessMap: loadRepeatTex('/factories/F1_World_And_Game_Stage/parts/pbr_materials/pavingstones138/PavingStones138_1K-JPG_Roughness.jpg', 9, false),
+  aoMap: loadRepeatTex('/factories/F1_World_And_Game_Stage/parts/pbr_materials/pavingstones138/PavingStones138_1K-JPG_AmbientOcclusion.jpg', 9, false),
+  roughness: 0.85, metalness: 0.06,
+});
+const woodFloorPbrMat = new THREE.MeshStandardMaterial({
+  map: loadRepeatTex('/factories/F1_World_And_Game_Stage/parts/pbr_materials/woodfloor051/WoodFloor051_1K-JPG_Color.jpg', 4),
+  normalMap: loadRepeatTex('/factories/F1_World_And_Game_Stage/parts/pbr_materials/woodfloor051/WoodFloor051_1K-JPG_NormalGL.jpg', 4, false),
+  roughnessMap: loadRepeatTex('/factories/F1_World_And_Game_Stage/parts/pbr_materials/woodfloor051/WoodFloor051_1K-JPG_Roughness.jpg', 4, false),
+  roughness: 0.62, metalness: 0.05,
+});
+
+const terrainUniforms = {
+  uTime: skyUniforms.uTime,
+  uCamAbs: skyUniforms.uCamAbs,
+  uPlanetRadius: { value: R },
+  tGrass: { value: tGrass },
+  tRock: { value: tRock },
+  tSand: { value: tSand },
+  uSanctuaryCenterRel: { value: new THREE.Vector3() },
+};
+const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.04 });
+terrainMat.onBeforeCompile = (shader) => {
+  Object.assign(shader.uniforms, terrainUniforms);
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', `#include <common>
+      uniform vec3 uCamAbs;
+      uniform float uPlanetRadius;
+      varying vec3 vStaticEarthPos;
+      varying vec3 vTerrainNorm;
+      varying vec3 vTerrainRel;
+      varying float vTerrainElev;`)
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec3 wpRel = (modelMatrix * vec4(transformed, 1.0)).xyz;
+      vTerrainRel = wpRel;
+      vStaticEarthPos = wpRel + uCamAbs;
+      vTerrainNorm = normalize(normal);
+      vTerrainElev = length(vStaticEarthPos) - uPlanetRadius;`);
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', `#include <common>
+      uniform sampler2D tGrass;
+      uniform sampler2D tRock;
+      uniform sampler2D tSand;
+      uniform vec3 uSanctuaryCenterRel;
+      varying vec3 vStaticEarthPos;
+      varying vec3 vTerrainNorm;
+      varying vec3 vTerrainRel;
+      varying float vTerrainElev;
+      ${FAST_SDF_AO_AND_TRIPLANAR_GLSL}`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+      vec3 upN = normalize(vStaticEarthPos);
+      vec3 surfN = normalize(vTerrainNorm);
+      // Offset base valley floor (320m) so meadows stay lush Grass004 while mountains >465m catch alpine snow!
+      float localBiomeElev = vTerrainElev - 318.0;
+      vec3 pbrTri = evalTriplanarBiomeSplat(tGrass, tRock, tSand, vStaticEarthPos, upN, surfN, localBiomeElev);
+      float sdfAo = ao4TapSDF(vTerrainRel, surfN, uSanctuaryCenterRel, vec3(13.0, 5.5, 13.0));
+      diffuseColor.rgb = mix(diffuseColor.rgb * 0.55, pbrTri, 0.88) * sdfAo;`);
+};
+
+const QUAD_SEG = 14;
+const QUAD_MAX_LVL = 9;
+const quadTileCache = new Map();
+const quadGroup = new THREE.Group();
+worldGroup.add(quadGroup);
+
+function getOrBuildQuadTile(faceIdx, level, ix, iz) {
+  const key = `${faceIdx}_${level}_${ix}_${iz}`;
+  if (quadTileCache.has(key)) return quadTileCache.get(key);
+
+  const step = 2.0 / Math.pow(2, level);
+  const u0 = -1.0 + ix * step, v0 = -1.0 + iz * step;
+  const centerDir = cubeFaceDir(faceIdx, u0 + step * 0.5, v0 + step * 0.5);
+  const centerH = unifiedElevation(centerDir);
+  const tileOrigin = centerDir.clone().multiplyScalar(R + centerH);
+  const worldSpan = step * R;
+  const skirtDepth = Math.max(12.0, worldSpan * 0.045);
+
+  const side = QUAD_SEG + 1;
+  const gridVerts = side * side;
+  const skirtVerts = side * 4;
+  const totalVerts = gridVerts + skirtVerts;
+  const posArr = new Float32Array(totalVerts * 3);
+  const colArr = new Float32Array(totalVerts * 3);
+  const idx = [];
+
+  const colorForElev = (h, c) => {
+    if (h < -12) return c.setHex(0x0b1628);
+    if (h < 180) return c.setHex(0x174024).lerp(new THREE.Color(0x27592d), Math.max(0, h + 12) / 192);
+    if (h < 460) return c.setHex(0x27592d).lerp(new THREE.Color(0x3a6b35), (h - 180) / 280);
+    if (h < 1050) return c.setHex(0x3a6b35).lerp(new THREE.Color(0x4f5b6b), (h - 460) / 590);
+    return c.setHex(0x4f5b6b).lerp(new THREE.Color(0xdbeafe), Math.min(1, (h - 1050) / 650));
+  };
+  const tmpCol = new THREE.Color();
+
+  for (let r = 0; r <= QUAD_SEG; r++) {
+    const cv = v0 + (r / QUAD_SEG) * step;
+    for (let c = 0; c <= QUAD_SEG; c++) {
+      const cu = u0 + (c / QUAD_SEG) * step;
+      const vi = r * side + c;
+      cubeFaceDir(faceIdx, cu, cv, _dirTmp);
+      const h = unifiedElevation(_dirTmp);
+      posArr[vi * 3] = _dirTmp.x * (R + h) - tileOrigin.x;
+      posArr[vi * 3 + 1] = _dirTmp.y * (R + h) - tileOrigin.y;
+      posArr[vi * 3 + 2] = _dirTmp.z * (R + h) - tileOrigin.z;
+      colorForElev(h, tmpCol);
+      colArr[vi * 3] = tmpCol.r; colArr[vi * 3 + 1] = tmpCol.g; colArr[vi * 3 + 2] = tmpCol.b;
+    }
+  }
+
+  for (let r = 0; r < QUAD_SEG; r++) {
+    for (let c = 0; c < QUAD_SEG; c++) {
+      const a = r * side + c, b = a + 1, d = a + side, e = d + 1;
+      idx.push(a, b, d, b, e, d);
+    }
+  }
+
+  // Compute smooth grid normals BEFORE adding skirts, then copy edge normals cleanly (zero tile grid seams!)
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const nAttr = geo.attributes.normal.array;
+
+  const edges = [
+    Array.from({ length: side }, (_, i) => i),
+    Array.from({ length: side }, (_, i) => (side - 1) * side + i),
+    Array.from({ length: side }, (_, i) => i * side),
+    Array.from({ length: side }, (_, i) => i * side + (side - 1)),
+  ];
+  const flipOrder = [true, false, false, true];
+  let sv = gridVerts;
+  edges.forEach((row, eIdx) => {
+    const startSv = sv;
+    for (let i = 0; i < side; i++) {
+      const src = row[i];
+      posArr[sv * 3] = posArr[src * 3] - centerDir.x * skirtDepth;
+      posArr[sv * 3 + 1] = posArr[src * 3 + 1] - centerDir.y * skirtDepth;
+      posArr[sv * 3 + 2] = posArr[src * 3 + 2] - centerDir.z * skirtDepth;
+      colArr[sv * 3] = colArr[src * 3]; colArr[sv * 3 + 1] = colArr[src * 3 + 1]; colArr[sv * 3 + 2] = colArr[src * 3 + 2];
+      nAttr[sv * 3] = nAttr[src * 3]; nAttr[sv * 3 + 1] = nAttr[src * 3 + 1]; nAttr[sv * 3 + 2] = nAttr[src * 3 + 2];
+      sv++;
+    }
+    for (let i = 0; i < QUAD_SEG; i++) {
+      const a = row[i], b = row[i + 1], sa = startSv + i, sb = startSv + i + 1;
+      if (flipOrder[eIdx]) idx.push(a, sa, b, b, sa, sb);
+      else idx.push(a, b, sa, b, sb, sa);
+    }
+  });
+
+  geo.setIndex(idx);
+  geo.attributes.normal.needsUpdate = true;
+  geo.computeBoundingSphere();
+
+  const mesh = new THREE.Mesh(geo, terrainMat);
+  mesh.position.copy(tileOrigin);
+  mesh.receiveShadow = true;
+  mesh.castShadow = false;
+  mesh.userData = { centerDir: centerDir.clone(), tileOrigin: tileOrigin.clone(), worldSpan };
+  if (quadTileCache.size > 600) {
+    const firstKey = quadTileCache.keys().next().value;
+    const old = quadTileCache.get(firstKey);
+    old.geometry.dispose();
+    quadTileCache.delete(firstKey);
+  }
+  quadTileCache.set(key, mesh);
+  return mesh;
+}
+
+const _frustum = new THREE.Frustum();
+const _projScreenMat = new THREE.Matrix4();
+const _worldTileSphere = new THREE.Sphere();
+function updateCubeSphereQuadtree(camAbs) {
+  quadGroup.clear();
+  _projScreenMat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  _frustum.setFromProjectionMatrix(_projScreenMat, camera.coordinateSystem, camera.reversedDepth);
+
+  function visit(faceIdx, level, ix, iz) {
+    const step = 2.0 / Math.pow(2, level);
+    const centerDir = cubeFaceDir(faceIdx, -1.0 + (ix + 0.5) * step, -1.0 + (iz + 0.5) * step);
+    const cElev = unifiedElevation(centerDir);
+    const tileCenter = centerDir.clone().multiplyScalar(R + cElev);
+    const worldSpan = step * R;
+    const dist = tileCenter.distanceTo(camAbs);
+
+    const toCam = camAbs.clone().sub(tileCenter).normalize();
+    if (level >= 1 && centerDir.dot(toCam) < -0.35 && dist > R * 0.45) return;
+
+    _worldTileSphere.set(tileCenter.clone().sub(camAbs), worldSpan * 1.45 + 320.0);
+    if (level >= 2 && !_frustum.intersectsSphere(_worldTileSphere)) return;
+
+    if (level < 2 || (level < QUAD_MAX_LVL && dist < worldSpan * 2.25)) {
+      const cIx = ix * 2, cIz = iz * 2;
+      visit(faceIdx, level + 1, cIx, cIz);
+      visit(faceIdx, level + 1, cIx + 1, cIz);
+      visit(faceIdx, level + 1, cIx, cIz + 1);
+      visit(faceIdx, level + 1, cIx + 1, cIz + 1);
+      return;
+    }
+    quadGroup.add(getOrBuildQuadTile(faceIdx, level, ix, iz));
+  }
+  for (let f = 0; f < 6; f++) visit(f, 0, 0, 0);
+}
+
+// 3. Load Factory 1 Assets: 6 Botanical Species, River Boulders, Skyline Towers, Cutaway Castles & Caulker Halls
+const loader = new GLTFLoader();
+loader.setMeshoptDecoder(MeshoptDecoder);
+const glbCache = new Map();
+async function loadPrefab(url) {
+  if (!glbCache.has(url)) glbCache.set(url, (await loader.loadAsync(url)).scene);
+  return glbCache.get(url).clone(true);
+}
+
+const SPECIES_DEFS = [
+  { id: 'scots_pine', url: '/factories/F1_World_And_Game_Stage/parts/trees_bushes/scots_pine/scots_pine.glb', scaleMin: 0.72, scaleMax: 1.25 },
+  { id: 'silver_birch', url: '/factories/F1_World_And_Game_Stage/parts/trees_bushes/silver_birch/silver_birch.glb', scaleMin: 0.68, scaleMax: 1.15 },
+  { id: 'weeping_willow', url: '/factories/F1_World_And_Game_Stage/parts/trees_bushes/weeping_willow/weeping_willow.glb', scaleMin: 0.75, scaleMax: 1.18 },
+  { id: 'alpine_shrub', url: '/factories/F1_World_And_Game_Stage/parts/trees_bushes/alpine_shrub/alpine_shrub.glb', scaleMin: 0.90, scaleMax: 1.65 },
+  { id: 'fern', url: '/factories/F1_World_And_Game_Stage/parts/trees_bushes/fern/fern.glb', scaleMin: 1.25, scaleMax: 2.35 },
+  { id: 'tussock_grass', url: '/factories/F1_World_And_Game_Stage/parts/trees_bushes/tussock_grass/tussock_grass.glb', scaleMin: 1.35, scaleMax: 2.40 },
+];
+const [towerGltf, boulderGltf, ...speciesGltfs] = await Promise.all([
+  loadPrefab('/world/assets/skyline_tower.glb'),
+  loadPrefab('/factories/F1_World_And_Game_Stage/parts/rivers_sea/eroded_river_valley/boulder.glb'),
+  ...SPECIES_DEFS.map(s => loadPrefab(s.url)),
+]);
+
+const studioNodes = [];
+const treeItemsBySpecies = SPECIES_DEFS.map(() => []);
+const towerItems = [];
+let totalTreeCount = 0;
+
+for (const m of studioMeta) {
+  const st = m.st;
+  const anchorPos = m.sDir.clone().multiplyScalar(R + m.baseElev);
+  const qBasis = new THREE.Quaternion().setFromRotationMatrix(m.basis);
+
+  const stGroup = new THREE.Group();
+  stGroup.position.copy(anchorPos);
+  stGroup.quaternion.copy(qBasis);
+  worldGroup.add(stGroup);
+
+  // Shimmering Canyon River Water (SPLINE_RIVER_WATER_GLSL) + Mossy Granite Gorge Boulders
+  if (st.id === 'in_delhi_sanctuary') {
+    const waterMat = new THREE.ShaderMaterial({
+      transparent: true,
+      uniforms: { uTime: skyUniforms.uTime, uSunDir: { value: sunDir } },
+      vertexShader: `varying vec3 vP; varying vec3 vWRel; void main(){ vec4 wp = modelMatrix * vec4(position,1.0); vP = position; vWRel = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+      fragmentShader: `
+        varying vec3 vP; varying vec3 vWRel;
+        ${SPLINE_RIVER_WATER_GLSL}
+        void main() {
+          vec3 V = normalize(-vWRel);
+          float bankDist = abs(vP.y);
+          float depthM = max(0.3, 12.0 * (1.0 - smoothstep(22.0, 88.0, bankDist)));
+          vec4 rCol = evalRiverAndOceanWater(vec3(vP.x, 0.0, vP.y), V, vec2(1.0, 0.14), 1.65, depthM);
+          gl_FragColor = rCol;
+        }
+      `,
+    });
+    const river = new THREE.Mesh(new THREE.PlaneGeometry(1800, 180), waterMat);
+    river.rotation.x = -Math.PI / 2;
+    river.position.set(0, -17.5, -38);
+    stGroup.add(river);
+    st._waterMat = waterMat;
+    st._riverMesh = river;
+
+    // 12 Rootcause mossy granite boulders flanking the river gorge
+    for (let bi = 0; bi < 12; bi++) {
+      const bInst = boulderGltf.clone(true);
+      const sideSign = bi % 2 === 0 ? -1 : 1;
+      const bx = -135 + bi * 24 + Math.sin(bi * 2.1) * 8;
+      const bz = -38 + sideSign * (28 + (bi % 3) * 9);
+      bInst.position.set(bx, -16.8 + (bi % 3) * 1.4, bz);
+      bInst.rotation.y = bi * 1.37;
+      bInst.scale.setScalar(1.35 + (bi % 4) * 0.55);
+      bInst.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      stGroup.add(bInst);
+    }
+
+    // Courtyard Cobblestone Plaza + Interior Oak Floor + In-World 3D Explainer Visualizers
+    const plaza = new THREE.Mesh(new THREE.BoxGeometry(36, 0.24, 42), plazaPbrMat);
+    plaza.position.set(0, -0.04, 4.0);
+    plaza.receiveShadow = true;
+    stGroup.add(plaza);
+
+    const interiorFloor = new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.10, 15.2), woodFloorPbrMat);
+    interiorFloor.position.set(0, 0.62, 0);
+    interiorFloor.receiveShadow = true;
+    stGroup.add(interiorFloor);
+
+    const explainersGrp = new THREE.Group();
+    const acRings = createAcUnityCrowdRings(THREE, [0, 0.25, 0]);
+    const windBoxGizmo = createSdfWindBoxGizmo(THREE, [9.2, 4.2, 9.2]);
+    windBoxGizmo.position.set(0, 4.2, 0);
+    explainersGrp.add(acRings, windBoxGizmo);
+    stGroup.add(explainersGrp);
+    st._explainersGrp = explainersGrp;
+  }
+
+  // Tier 1 (< 1,200m): Lazy 3D glTF Hub + Cutaway Interiors + OpenCastle/Caulker Wing Loader
+  const hubRoot = new THREE.Group();
+  stGroup.add(hubRoot);
+  st._hubLoaded = false;
+  st._hubLoading = false;
+  st._cutawayRoofs = [];
+  const loadHubMesh = async () => {
+    if (st._hubLoaded || st._hubLoading) return;
+    st._hubLoading = true;
+    const obj = await loadPrefab(st.prefab_glb);
+    if (st.prefab_glb.includes('massive_citadel')) obj.scale.setScalar(0.82);
+    obj.traverse(o => {
+      if (!o.isMesh) return;
+      o.castShadow = true;
+      o.receiveShadow = true;
+      const mName = (o.material?.name || '').toLowerCase();
+      const oName = (o.name || '').toLowerCase();
+      if (mName.includes('wall') || mName.includes('turret') || mName.includes('stone_floor')) {
+        o.material = plazaPbrMat.clone();
+        o.material.color.setHex(mName.includes('turret') ? 0x9fa3a8 : 0xcbc2b3);
+      } else if (mName.includes('oak_wood') || mName.includes('dark_timber')) {
+        o.material = woodFloorPbrMat.clone();
+        o.material.color.setHex(mName.includes('dark_timber') ? 0x5c3c24 : 0x8a5b36);
+      }
+      if (oName.includes('cutaway_roof') || mName.includes('cutaway')) {
+        o.material = o.material.clone();
+        o.material.transparent = true;
+        o.userData.baseY = o.position.y;
+        st._cutawayRoofs.push(o);
+      }
+    });
+    hubRoot.add(obj);
+
+    if (st.opencastle_keep_glb) {
+      const ocKeep = await loadPrefab(st.opencastle_keep_glb);
+      ocKeep.position.set(-28.0, -0.35, -8.0);
+      ocKeep.rotation.y = 0.22;
+      ocKeep.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      hubRoot.add(ocKeep);
+    }
+    if (st.caulker_hall_glb) {
+      const ckHall = await loadPrefab(st.caulker_hall_glb);
+      ckHall.position.set(28.0, -0.1, -4.0);
+      ckHall.rotation.y = -0.18;
+      ckHall.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      hubRoot.add(ckHall);
+    }
+    if (st.splat_url && !st._splatMesh) {
+      const splatMesh = new SplatMesh({ url: st.splat_url });
+      await splatMesh.initialized;
+      // sanctuary_nebula.ply spans y~29m locally; scale=0.14 places glowing torus right at y=2.65m above brass pedestal!
+      splatMesh.position.set(0, -1.41, -4.6);
+      splatMesh.scale.setScalar(0.14);
+      hubRoot.add(splatMesh);
+      st._splatMesh = splatMesh;
+    }
+    st._hubLoaded = true;
+    st._hubLoading = false;
+  };
+  if (st.id === (worldData.director_shot?.target_studio_id || 'in_delhi_sanctuary')) {
+    await loadHubMesh();
+  }
+  st._ensureHub = loadHubMesh;
+  st._hubRoot = hubRoot;
+
+  const hallLight = new THREE.PointLight(0xffb454, 135, 42, 1.5);
+  hallLight.position.set(0, 4.8, -1.0);
+  stGroup.add(hallLight);
+
+  // Orbit Marker visible only above 18km
+  const orbMarker = new THREE.Mesh(
+    new THREE.SphereGeometry(420, 14, 10),
+    new THREE.MeshBasicMaterial({ color: st.theme_hex, transparent: true, opacity: 0.72 })
+  );
+  orbMarker.position.set(0, 260, 0);
+  stGroup.add(orbMarker);
+
+  // Interior Control Wall Monitor inside the north wall of the Keep (never blocks outside approach!)
+  const holoCv = document.createElement('canvas');
+  holoCv.width = 640; holoCv.height = 220;
+  const ctx = holoCv.getContext('2d');
+  ctx.fillStyle = 'rgba(10, 18, 34, 0.94)'; ctx.fillRect(0, 0, 640, 220);
+  ctx.strokeStyle = st.theme_hex; ctx.lineWidth = 6; ctx.strokeRect(8, 8, 624, 204);
+  ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 28px monospace'; ctx.fillText(st.name.toUpperCase(), 24, 68);
+  ctx.fillStyle = st.theme_hex; ctx.font = 'bold 20px monospace'; ctx.fillText(st.hologram_title, 24, 118);
+  ctx.fillStyle = '#cbd5e1'; ctx.font = '18px monospace'; ctx.fillText(`LAT ${st.lat.toFixed(2)}  LON ${st.lon.toFixed(2)} | CUTAWAY ROOM`, 24, 170);
+  const holoCanvasTex = new THREE.CanvasTexture(holoCv);
+  const holoMat = new THREE.MeshBasicMaterial({ map: holoCanvasTex, transparent: true, side: THREE.DoubleSide });
+  const holoMesh = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 2.3), holoMat);
+  holoMesh.position.set(0, 4.9, -6.6);
+  stGroup.add(holoMesh);
+  st._holoMat = holoMat;
+  st._holoCanvasTex = holoCanvasTex;
+  st._videoEl = null;
+  st._videoTex = null;
+
+  // Place Distant Skyline Megastructures flanking valley cliffs cleanly above terrain
+  const nTowers = st.tower_count || 16;
+  for (let i = 0; i < nTowers; i++) {
+    const a = (i / nTowers) * Math.PI * 2 + 0.35;
+    const rad = 185.0 + (i % 5) * 95.0;
+    const lx = Math.cos(a) * rad, lz = Math.sin(a) * rad;
+    const ly = localValleyOffset(lx, lz, st.pad_radius_m, st.lat * 0.1);
+    if (ly < -8) continue;
+    const pDir = m.sDir.clone().addScaledVector(m.eAxis, lx / R).addScaledVector(m.nAxis, lz / R).normalize();
+    const pElev = unifiedElevation(pDir);
+    const pos = pDir.clone().multiplyScalar(R + pElev - 1.5);
+    const pQuat = new THREE.Quaternion().setFromRotationMatrix(surfaceBasis(pDir));
+    const sc = 0.85 + (i % 4) * 0.45;
+    const mat = new THREE.Matrix4().compose(
+      pos,
+      pQuat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a)),
+      new THREE.Vector3(sc, sc * (1.0 + (i % 3) * 0.35), sc)
+    );
+    towerItems.push({ pos, mat });
+  }
+
+  // Scatter 6 Multi-Species Rootcause Botanical Trees, Bushes, Willows & Ferns on Curved Surface
+  const nTrees = Math.min(480, st.tree_count || 180);
+  for (let i = 0; i < nTrees; i++) {
+    const u1 = hash3(i * 1.13, st.lat, 0.7), u2 = hash3(i * 2.71, st.lon, 1.9);
+    const ang = u1 * Math.PI * 2;
+    const radT = st.pad_radius_m + 14.0 + Math.pow(u2, 0.85) * 1350.0;
+    const lx = Math.cos(ang) * radT, lz = Math.sin(ang) * radT;
+    if (Math.abs(lx) < 42 && Math.abs(lz) < 36) continue;
+    if (Math.abs(lx) < 18 && lz > 0 && lz < 75) continue;
+    const ly = localValleyOffset(lx, lz, st.pad_radius_m, st.lat * 0.1);
+    if (ly < -13 || ly > 160) continue;
+
+    // Pick species deterministically by habitat (willows/ferns near river gorge, pines/birches/shrubs on hills)
+    const nearRiver = Math.abs(lz + 38.0) < 75.0;
+    const rSp = hash3(i, 3.1, st.lon);
+    let spIdx = 0;
+    if (nearRiver && rSp < 0.45) spIdx = 2; // weeping_willow
+    else if (rSp < 0.34) spIdx = 0;         // scots_pine
+    else if (rSp < 0.56) spIdx = 1;         // silver_birch
+    else if (rSp < 0.76) spIdx = 3;         // alpine_shrub (bush)
+    else if (rSp < 0.90) spIdx = 4;         // fern
+    else spIdx = 5;                         // tussock_grass
+
+    const pDir = m.sDir.clone().addScaledVector(m.eAxis, lx / R).addScaledVector(m.nAxis, lz / R).normalize();
+    const pElev = unifiedElevation(pDir);
+    const pos = pDir.clone().multiplyScalar(R + pElev - 0.12);
+    const pQuat = new THREE.Quaternion().setFromRotationMatrix(surfaceBasis(pDir));
+    const sDef = SPECIES_DEFS[spIdx];
+    const sTree = sDef.scaleMin + hash3(i, 7.3, st.lat) * (sDef.scaleMax - sDef.scaleMin);
+    const mat = new THREE.Matrix4().compose(
+      pos,
+      pQuat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), u1 * 6.28)),
+      new THREE.Vector3(sTree, sTree * (0.92 + u2 * 0.24), sTree)
+    );
+    const tint = new THREE.Color().setHSL(0.27 + (u1 - 0.5) * 0.06, 0.28, 0.88 + u2 * 0.24);
+    treeItemsBySpecies[spIdx].push({ pos, mat, tint });
+    totalTreeCount++;
+  }
+
+  studioNodes.push({ st, sDir: m.sDir, surfElev: m.baseElev, anchorPos, basis: m.basis, qBasis, stGroup, orbMarker });
+}
+
+// Helper: Normalize geometry attributes for THREE.BatchedMesh (`position` + `normal` + `uv`, indexed)
+function normalizeForBatch(srcGeo, centerForProxy = false) {
+  const g = srcGeo.index ? srcGeo.clone() : srcGeo.toNonIndexed();
+  for (const attr of Object.keys(g.attributes)) {
+    if (attr !== 'position' && attr !== 'normal' && attr !== 'uv') g.deleteAttribute(attr);
+  }
+  if (!g.attributes.normal) g.computeVertexNormals();
+  if (!g.attributes.uv) {
+    const cnt = g.attributes.position.count;
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(cnt * 2), 2));
+  }
+  if (!g.index) {
+    const cnt = g.attributes.position.count;
+    const idxArr = new Uint32Array(cnt);
+    for (let i = 0; i < cnt; i++) idxArr[i] = i;
+    g.setIndex(new THREE.BufferAttribute(idxArr, 1));
+  }
+  if (centerForProxy) {
+    g.computeBoundingBox();
+    const c = new THREE.Vector3(); const sz = new THREE.Vector3();
+    g.boundingBox.getCenter(c); g.boundingBox.getSize(sz);
+    const proxy = new THREE.IcosahedronGeometry(Math.max(0.45, Math.max(sz.x, sz.z) * 0.42), 0);
+    proxy.scale(1.0, Math.max(0.6, sz.y / Math.max(1e-3, Math.max(sz.x, sz.z))), 1.0);
+    proxy.translate(c.x, c.y, c.z);
+    if (!proxy.index) {
+      const cnt = proxy.attributes.position.count;
+      const ia = new Uint16Array(cnt);
+      for (let i = 0; i < cnt; i++) ia[i] = i;
+      proxy.setIndex(new THREE.BufferAttribute(ia, 1));
+    }
+    return proxy;
+  }
+  return g;
+}
+
+// 3b. Multi-Species Rootcause BatchedMesh Forests (6 Species, Bark+Leaf Textures, Per-Object Frustum Cull + LOD0/LOD1 + SDF Wind)
+const windUniforms = { uTime: skyUniforms.uTime, uSanctuaryOrigin: { value: studioNodes[0].anchorPos.clone() } };
+const forestBatches = [];
+speciesGltfs.forEach((spRoot, spIdx) => {
+  const items = treeItemsBySpecies[spIdx];
+  if (!items.length) return;
+  spRoot.updateMatrixWorld(true);
+  spRoot.traverse(o => {
+    if (!o.isMesh) return;
+    const baked = o.geometry.clone();
+    baked.applyMatrix4(o.matrixWorld);
+    const lod0 = normalizeForBatch(baked, false);
+    const lod1 = normalizeForBatch(baked, true);
+    const maxV = lod0.attributes.position.count + lod1.attributes.position.count + 32;
+    const maxI = lod0.index.count + lod1.index.count + 64;
+
+    const srcMat = Array.isArray(o.material) ? o.material[0] : o.material;
+    const matName = (srcMat?.name || o.name || '').toLowerCase();
+    const isFoliage = matName.includes('needle') || matName.includes('foliage') || matName.includes('frond') || srcMat?.alphaMode === 'MASK' || (srcMat?.alphaTest || 0) > 0;
+    const mat = new THREE.MeshStandardMaterial({
+      map: srcMat?.map || null,
+      color: srcMat?.color ? srcMat.color.clone() : new THREE.Color(0xffffff),
+      roughness: typeof srcMat?.roughness === 'number' ? srcMat.roughness : 0.72,
+      metalness: 0.0,
+      alphaTest: isFoliage ? 0.42 : 0.0,
+      side: isFoliage ? THREE.DoubleSide : THREE.FrontSide,
+    });
+    if (isFoliage) {
+      // Alan Wake 2 GPU Vegetation Sway gated by 3D SDF Wind Box around Sanctuary courtyard (0 wind inside!)
+      mat.onBeforeCompile = (shader) => {
+        shader.uniforms.uWindTime = windUniforms.uTime;
+        shader.uniforms.uCalmCenter = windUniforms.uSanctuaryOrigin;
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', `#include <common>
+            uniform float uWindTime;
+            uniform vec3 uCalmCenter;
+            float sdWindBox(vec3 p, vec3 b){ vec3 q = abs(p) - b; return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0); }`)
+          .replace('#include <begin_vertex>', `#include <begin_vertex>
+            #ifdef USE_BATCHING
+              vec4 wPosApprox = batchingMatrix * vec4(transformed, 1.0);
+            #else
+              vec4 wPosApprox = vec4(transformed, 1.0);
+            #endif
+            float boxD = sdWindBox(wPosApprox.xyz - uCalmCenter, vec3(34.0, 22.0, 34.0));
+            float windMask = smoothstep(0.0, 18.0, boxD);
+            float hFactor = max(0.0, transformed.y - 0.5) * 0.032;
+            transformed.x += sin(uWindTime * 2.2 + wPosApprox.x * 0.17 + wPosApprox.z * 0.13) * hFactor * windMask;
+            transformed.z += cos(uWindTime * 1.7 + wPosApprox.z * 0.19) * hFactor * 0.6 * windMask;`);
+      };
+    }
+
+    const batch = new THREE.BatchedMesh(items.length, maxV, maxI, mat);
+    batch.perObjectFrustumCulled = true;
+    batch.sortObjects = true;
+    const id0 = batch.addGeometry(lod0);
+    const id1 = batch.addGeometry(lod1);
+    const instIds = [];
+    for (let i = 0; i < items.length; i++) {
+      const iid = batch.addInstance(id0);
+      batch.setMatrixAt(iid, items[i].mat);
+      if (isFoliage) batch.setColorAt(iid, items[i].tint);
+      instIds.push(iid);
+    }
+    batch.computeBoundingBox();
+    batch.computeBoundingSphere();
+    batch.castShadow = true;
+    batch.receiveShadow = true;
+    worldGroup.add(batch);
+    forestBatches.push({ batch, id0, id1, instIds, items });
+  });
+});
+
+// 3c. BatchedMesh Skyline Megastructures (Per-Object Frustum Culling + Early-Z Front-to-Back Sort)
+const towerBatches = [];
+towerGltf.updateMatrixWorld(true);
+towerGltf.traverse(o => {
+  if (!o.isMesh) return;
+  const baked = o.geometry.clone();
+  baked.applyMatrix4(o.matrixWorld);
+  const lod0 = normalizeForBatch(baked, false);
+  const maxV = lod0.attributes.position.count + 16;
+  const maxI = lod0.index.count + 32;
+  const batch = new THREE.BatchedMesh(Math.max(1, towerItems.length), maxV, maxI, o.material);
+  batch.perObjectFrustumCulled = true;
+  batch.sortObjects = true;
+  const id0 = batch.addGeometry(lod0);
+  const instIds = [];
+  for (let i = 0; i < towerItems.length; i++) {
+    const iid = batch.addInstance(id0);
+    batch.setMatrixAt(iid, towerItems[i].mat);
+    instIds.push(iid);
+  }
+  batch.computeBoundingBox();
+  batch.computeBoundingSphere();
+  batch.castShadow = true;
+  batch.receiveShadow = true;
+  worldGroup.add(batch);
+  towerBatches.push({ batch, instIds });
+});
+
+// Camera Telemetry Marker (no T-pose capsule in scene; clean orbital beacon hidden on entry)
+const scoutDrone = new THREE.Group();
+const droneCore = new THREE.Mesh(
+  new THREE.OctahedronGeometry(0.45, 0),
+  new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 1.2, metalness: 0.7, roughness: 0.2 })
+);
+scoutDrone.add(droneCore);
+scoutDrone.visible = false;
+worldGroup.add(scoutDrone);
+
+// Post-processing pass (`cinema_shader_pack.js`)
+const SHADER_PACK_BODY = CINEMA_GLSL_COMMON.replace(/^\s*#version[^\n]*\n/, '');
+const postScene = new THREE.Scene();
+const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const postMat = new THREE.ShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  depthTest: false, depthWrite: false,
+  uniforms: { tDiffuse: { value: rtTarget.texture }, uFrame: { value: 0 }, uExposure: { value: 1.16 } },
+  vertexShader: `out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+  fragmentShader: `
+    ${SHADER_PACK_BODY}
+    in vec2 vUv; out vec4 outColor; uniform sampler2D tDiffuse; uniform float uFrame; uniform float uExposure;
+    void main() {
+      vec3 col = texture(tDiffuse, vUv).rgb;
+      col = softHalation(col, max(dot(col, vec3(0.3, 0.6, 0.1)) - 1.32, 0.0), vec3(1.0, 0.70, 0.34), 0.38);
+      col = opticalDepthVignette(col, vUv, vec3(0.005, 0.008, 0.016), 0.24);
+      col = agxToneMap(col, uExposure);
+      col = filmGrainDither(col, gl_FragCoord.xy, uint(uFrame), 2026U, 0.009);
+      outColor = vec4(col, 1.0);
+    }
+  `,
+});
+postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat));
+
+const shotCfg = worldData.director_shot || { target_studio_id: 'in_delhi_sanctuary', start_alt_m: 82000, end_alt_m: 3.4, duration_sec: 8.0 };
+const targetStudio = studioNodes.find(s => s.st.id === shotCfg.target_studio_id) || studioNodes[0];
+let showExplainers = true;
+
+// Continuous Smooth Space -> Volumetric Clouds -> PBR Valley -> OpenCastle/Keep Archway -> Inside Cutaway Room!
+function computeDirectorPose(u) {
+  const s = targetStudio;
+  const startAlt = Number(shotCfg.start_alt_m || 82000);
+  const endAlt = Number(shotCfg.end_alt_m || 3.4);
+
+  const basis = s.basis;
+  const eAxis = new THREE.Vector3().setFromMatrixColumn(basis, 0);
+  const upAxis = new THREE.Vector3().setFromMatrixColumn(basis, 1);
+  const fwdAxis = new THREE.Vector3().setFromMatrixColumn(basis, 2);
+
+  let camAbs, tgtAbs, alt;
+  if (u < 0.70) {
+    const ud = u / 0.70;
+    alt = 24.0 * Math.pow(startAlt / 24.0, Math.pow(Math.max(0, 1.0 - ud), 1.09));
+    // Curve slightly east->south in the valley so river gorge boulders + forest + keep compound all shine!
+    const sweep = Math.sin(ud * Math.PI) * (alt * 0.14 + 26.0);
+    const backDist = (alt < 260.0 ? -18.0 * (1.0 - alt / 260.0) : 0.0) + 44.0 + alt * 0.45;
+    camAbs = s.anchorPos.clone()
+      .addScaledVector(upAxis, alt)
+      .addScaledVector(eAxis, sweep)
+      .addScaledVector(fwdAxis, backDist);
+    const planetCenter = new THREE.Vector3(0, 0, 0);
+    const valleyTgt = s.anchorPos.clone().addScaledVector(upAxis, 2.0).addScaledVector(fwdAxis, -14.0);
+    const mixGround = Math.min(1.0, Math.pow(ud / 0.28, 1.12));
+    tgtAbs = planetCenter.clone().lerp(valleyTgt, mixGround);
+  } else {
+    // Seamless Doorway & Cutaway Roof Interior Entry (no popup hijack!)
+    const ui = (u - 0.70) / 0.30;
+    const ease = ui * ui * (3.0 - 2.0 * ui);
+    alt = 24.0 + (endAlt - 24.0) * ease;
+    const fwdZ = 28.0 + (2.8 - 28.0) * ease;
+    const eSweep = (1.0 - ease) * 16.0;
+    camAbs = s.anchorPos.clone()
+      .addScaledVector(upAxis, alt)
+      .addScaledVector(eAxis, eSweep)
+      .addScaledVector(fwdAxis, fwdZ);
+    const insideFocus = s.anchorPos.clone().addScaledVector(upAxis, 2.8).addScaledVector(fwdAxis, -4.6);
+    const archLook = s.anchorPos.clone().addScaledVector(upAxis, 4.0).addScaledVector(fwdAxis, 0.0);
+    tgtAbs = archLook.lerp(insideFocus, ease);
+  }
+
+  return { camAbs, tgtAbs, upAxis, alt, diverPos: camAbs.clone(), diverScale: 1.0, u };
+}
+
+let lastW = initW, lastH = initH;
+scene.fog = new THREE.FogExp2(0x6488b4, 0.0);
+async function renderPose(camAbs, tgtAbs, upVec, alt, diverPos, diverScale, tSec, frameIdx) {
+  skyUniforms.uTime.value = tSec;
+  skyUniforms.uCamAbs.value.copy(camAbs);
+  skyUniforms.uUp.value.copy(upVec);
+  terrainUniforms.uSanctuaryCenterRel.value.copy(targetStudio.anchorPos).sub(camAbs);
+  cloudLayerMesh.visible = alt > 420.0;
+
+  for (const sn of studioNodes) {
+    sn.orbMarker.visible = alt > 14000.0;
+    const distToStudio = sn.anchorPos.distanceTo(camAbs);
+    if (sn.st._hubRoot) {
+      sn.st._hubRoot.visible = distToStudio < 1800.0;
+      if (!isCapture && distToStudio < 1200.0 && sn.st._ensureHub) sn.st._ensureHub();
+    }
+    if (sn.st._cutawayRoofs && sn.st._cutawayRoofs.length) {
+      const roofOpen = 1.0 - smoothstep(10.0, 28.0, alt);
+      for (const rMesh of sn.st._cutawayRoofs) {
+        rMesh.position.y = (rMesh.userData.baseY || 0) + roofOpen * 18.0;
+        rMesh.material.opacity = Math.max(0.0, 1.0 - roofOpen * 1.15);
+        rMesh.visible = roofOpen < 0.88;
+      }
+    }
+    if (sn.st._explainersGrp) {
+      sn.st._explainersGrp.visible = showExplainers && distToStudio < 240.0;
+    }
+    if (sn.st._splatMesh) {
+      sn.st._splatMesh.visible = distToStudio < 1200.0;
+      sn.st._splatMesh.rotation.y = tSec * 0.45;
+    }
+    if (!isCapture && sn.st.video_url && sn.st._holoMat) {
+      if (distToStudio < 150.0) {
+        if (!sn.st._videoEl) {
+          const vid = document.createElement('video');
+          vid.src = sn.st.video_url;
+          vid.loop = true; vid.muted = true; vid.playsInline = true; vid.preload = 'auto';
+          vid.play().catch(() => {});
+          const vTex = new THREE.VideoTexture(vid);
+          vTex.colorSpace = THREE.SRGBColorSpace;
+          sn.st._videoEl = vid; sn.st._videoTex = vTex;
+          sn.st._holoMat.map = vTex; sn.st._holoMat.needsUpdate = true;
+        }
+      } else if (distToStudio > 180.0 && sn.st._videoEl) {
+        sn.st._videoEl.pause();
+        sn.st._videoEl.removeAttribute('src');
+        sn.st._videoEl.load();
+        sn.st._videoTex?.dispose();
+        sn.st._videoEl = null; sn.st._videoTex = null;
+        sn.st._holoMat.map = sn.st._holoCanvasTex; sn.st._holoMat.needsUpdate = true;
+      }
+    }
+    if (sn.st._riverMesh) sn.st._riverMesh.visible = alt < 5500.0;
+    if (sn.st._waterMat) sn.st._waterMat.uniforms.uTime.value = tSec;
+  }
+  scene.fog.density = alt < 6500.0 ? 0.00022 * (1.0 - alt / 6500.0) : 0.0;
+  atmoMat.uniforms.uFade.value = smoothstep(3000.0, 22000.0, alt);
+
+  // RAGE Load != Render: hide distant foliage/towers in orbit, swap species LOD0 <-> LOD1 cleanly!
+  const propVisible = alt < 3800.0;
+  for (const fb of forestBatches) {
+    fb.batch.visible = propVisible;
+    if (propVisible) {
+      for (let i = 0; i < fb.instIds.length; i++) {
+        const d = fb.items[i].pos.distanceTo(camAbs);
+        const show = d < 1900.0;
+        fb.batch.setVisibleAt(fb.instIds[i], show);
+        if (show) fb.batch.setGeometryIdAt(fb.instIds[i], d < 240.0 ? fb.id0 : fb.id1);
+      }
+    }
+  }
+  for (const tb of towerBatches) tb.batch.visible = alt < 5200.0;
+
+  // Floating Origin: keep camera strictly at (0,0,0), shift worldGroup, align shadow camera!
+  worldGroup.position.copy(camAbs).negate();
+  const sanctRel = targetStudio.anchorPos.clone().sub(camAbs);
+  sunLight.target.position.copy(sanctRel);
+  sunLight.position.copy(sanctRel).addScaledVector(sunDir, 180.0);
+
+  camera.position.set(0, 0, 0);
+  const orbitUpBlend = Math.min(1.0, Math.max(0.0, (alt - 16000) / 55000));
+  camera.up.copy(upVec).lerp(new THREE.Vector3(0, 1, 0), orbitUpBlend).normalize();
+  camera.lookAt(tgtAbs.clone().sub(camAbs));
+  camera.near = alt > 4000 ? 10.0 : alt < 30.0 ? 0.12 : 0.35;
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld(true);
+  camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+  worldGroup.updateMatrixWorld(true);
+
+  updateCubeSphereQuadtree(camAbs);
+
+  const altF = Math.min(1.0, Math.max(0.0, (alt - 2000) / 16000));
+  const interiorDim = (1.0 - smoothstep(4.5, 16.0, alt)) * 0.20;
+  postMat.uniforms.uExposure.value = 1.16 - 0.12 * altF - interiorDim;
+
+  postMat.uniforms.uFrame.value = frameIdx;
+  if (isCapture) await spark.update({ scene, camera });
+  renderer.setRenderTarget(rtTarget);
+  renderer.render(scene, camera);
+  renderer.setRenderTarget(null);
+  renderer.render(postScene, postCam);
+}
+
+window.renderAt = async function(tSec, env) {
+  const w = (env && env.width) ? env.width : (window.innerWidth || initW);
+  const h = (env && env.height) ? env.height : (window.innerHeight || initH);
+  if (w !== lastW || h !== lastH) {
+    renderer.setSize(w, h, false);
+    rtTarget.setSize(w, h);
+    camera.aspect = w / h;
+    lastW = w; lastH = h;
+  }
+  const dur = Number(shotCfg.duration_sec || 8.0);
+  const u = Math.min(1.0, Math.max(0.0, tSec / dur));
+  const p = computeDirectorPose(u);
+  await renderPose(p.camAbs, p.tgtAbs, p.upAxis, p.alt, p.diverPos, p.diverScale, tSec, Math.round(tSec * 24));
+};
+
+if (!isCapture) {
+  let state = { activeIdx: 0, alt: 82000, yaw: 0, pitch: -0.22, fwd: 0, lat: 0, autoDive: true, diveT: 0, portalOpen: false };
+  const sBtns = document.getElementById('studioBtns');
+  const portalOverlay = document.getElementById('portalOverlay');
+  const portalFrame = document.getElementById('portalFrame');
+  const portalTitle = document.getElementById('portalTitle');
+
+  function openPortal(st) {
+    if (!st.portal_url || state.portalOpen) return;
+    state.portalOpen = true;
+    state.autoDive = false;
+    portalTitle.textContent = `${st.name} // ${st.portal_url}`;
+    portalFrame.src = st.portal_url;
+    portalOverlay.style.display = 'block';
+  }
+  function closePortal() {
+    state.portalOpen = false;
+    portalFrame.src = 'about:blank';
+    portalOverlay.style.display = 'none';
+    state.alt = Math.max(state.alt, 8.0);
+  }
+  document.getElementById('btnBackEarth').onclick = closePortal;
+  document.getElementById('btnPortal').onclick = () => openPortal(studioNodes[state.activeIdx].st);
+  document.getElementById('btnExplainers').onclick = () => { showExplainers = !showExplainers; };
+
+  studioNodes.forEach((sn, idx) => {
+    const b = document.createElement('button');
+    b.textContent = sn.st.name.split(' ')[0];
+    b.title = `${sn.st.name} (${sn.st.region})`;
+    b.onclick = () => { state.activeIdx = idx; state.autoDive = true; state.diveT = 0; };
+    sBtns.appendChild(b);
+  });
+  document.getElementById('btnDive').onclick = () => { state.autoDive = true; state.diveT = 0; };
+  document.getElementById('btnPin').onclick = () => {
+    const cur = studioNodes[state.activeIdx].st;
+    worldData.studios.push({
+      id: `custom_studio_${worldData.studios.length + 1}`,
+      name: `Saved Studio #${worldData.studios.length + 1}`,
+      region: cur.region, lat: cur.lat + (Math.random() - 0.5) * 1.5, lon: cur.lon + (Math.random() - 0.5) * 1.5,
+      pad_radius_m: 40.0, prefab_glb: cur.prefab_glb,
+      tree_count: 150, tower_count: 8, hologram_title: 'NEW USER SAVED STUDIO', theme_hex: '#A855F7',
+    });
+    document.getElementById('telemetry').textContent = `Pinned! Total Saved Studios: ${worldData.studios.length} (click Save + Vault Sync)`;
+  };
+  document.getElementById('btnSave').onclick = async () => {
+    try {
+      const res = await fetch('/api/save_world', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(worldData),
+      });
+      if (res.ok) {
+        const out = await res.json();
+        document.getElementById('telemetry').textContent = `Synced to ${out.saved.length} vaults (Primary + Desktop + Engine)!`;
+        return;
+      }
+    } catch (_) {}
+    const blob = new Blob([JSON.stringify(worldData, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'earth_world.json'; a.click();
+  };
+
+  const keys = new Set();
+  window.addEventListener('keydown', e => { keys.add(e.key.toLowerCase()); state.autoDive = false; });
+  window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+  window.addEventListener('wheel', e => { state.autoDive = false; state.alt = Math.max(2.2, Math.min(180000, state.alt * (1 + e.deltaY * 0.0012))); });
+  let drag = false;
+  canvas.addEventListener('mousedown', () => { drag = true; state.autoDive = false; });
+  window.addEventListener('mouseup', () => { drag = false; });
+  window.addEventListener('mousemove', e => { if (drag) { state.yaw -= e.movementX * 0.004; state.pitch = Math.max(-1.4, Math.min(0.8, state.pitch - e.movementY * 0.004)); } });
+
+  let lastTs = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTs) / 1000); lastTs = now;
+    if (state.portalOpen) { requestAnimationFrame(loop); return; }
+    const sn = studioNodes[state.activeIdx];
+    let p;
+    if (state.autoDive) {
+      state.diveT = Math.min(1.0, state.diveT + dt / Number(shotCfg.duration_sec || 8.0));
+      p = computeDirectorPose(state.diveT);
+      if (state.activeIdx !== 0) {
+        const alt = 16.0 * Math.pow(82000 / 16.0, Math.pow(1.0 - state.diveT, 1.08));
+        const eA = new THREE.Vector3().setFromMatrixColumn(sn.basis, 0);
+        const uA = new THREE.Vector3().setFromMatrixColumn(sn.basis, 1);
+        const fA = new THREE.Vector3().setFromMatrixColumn(sn.basis, 2);
+        p = {
+          camAbs: sn.anchorPos.clone().addScaledVector(uA, alt).addScaledVector(eA, Math.sin(state.diveT * Math.PI) * (alt * 0.12 + 12)).addScaledVector(fA, 34 + alt * 0.45),
+          tgtAbs: new THREE.Vector3(0, 0, 0).lerp(sn.anchorPos.clone().addScaledVector(uA, 5.2).addScaledVector(fA, 2.0), Math.min(1, Math.pow(state.diveT / 0.3, 1.15))),
+          upAxis: uA, alt, diverPos: sn.anchorPos, diverScale: 1.0
+        };
+      }
+      state.alt = p.alt;
+      if (state.diveT >= 1.0) state.autoDive = false;
+    } else {
+      const spd = Math.max(5.0, state.alt * 0.45) * dt;
+      if (keys.has('w')) state.fwd -= spd;
+      if (keys.has('s')) state.fwd += spd;
+      if (keys.has('a')) state.lat -= spd;
+      if (keys.has('d')) state.lat += spd;
+      const eA = new THREE.Vector3().setFromMatrixColumn(sn.basis, 0);
+      const uA = new THREE.Vector3().setFromMatrixColumn(sn.basis, 1);
+      const fA = new THREE.Vector3().setFromMatrixColumn(sn.basis, 2);
+      const camAbs = sn.anchorPos.clone().addScaledVector(uA, state.alt).addScaledVector(eA, state.lat).addScaledVector(fA, 2.6 + state.fwd);
+      const lookDir = eA.clone().multiplyScalar(Math.sin(state.yaw)).addScaledVector(fA, -Math.cos(state.yaw)).addScaledVector(uA, state.pitch).normalize();
+      const tgtAbs = camAbs.clone().addScaledVector(lookDir, 45);
+      p = { camAbs, tgtAbs, upAxis: uA, alt: state.alt, diverPos: camAbs, diverScale: 1.0 };
+    }
+    renderPose(p.camAbs, p.tgtAbs, p.upAxis, p.alt, p.diverPos, p.diverScale, now / 1000, Math.round(now * 0.024));
+    const distM = p.camAbs.distanceTo(sn.anchorPos);
+    const tierTxt = distM < 18 ? 'Cutaway-Interior(3D)' : distM < 150 ? 'Courtyard+Explainers' : distM < 1200 ? 'Hub-Loaded(<1.2km)' : 'Orbit:Clouds';
+    document.getElementById('telemetry').innerHTML = `Studio: ${sn.st.name}<br>Alt: ${p.alt > 1000 ? (p.alt/1000).toFixed(2)+' km' : p.alt.toFixed(1)+' m'} | ${tierTxt}<br>Pins: ${worldData.studios.length} | Species: ${SPECIES_DEFS.length} (${totalTreeCount}) | Tiles: ${quadGroup.children.length}`;
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

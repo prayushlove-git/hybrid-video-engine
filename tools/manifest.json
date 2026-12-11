@@ -1,0 +1,436 @@
+{
+  "schema_version": "1.1.0",
+  "hardware_thresholds": {
+    "min_free_vram_mib": 2600,
+    "max_gpu_temp_c": 80,
+    "min_free_disk_gb": 15.0
+  },
+  "tools": [
+    {
+      "id": "ffmpeg-core",
+      "name": "FFmpeg & FFprobe (Universal H.264/AAC)",
+      "tier": 0,
+      "required_core": true,
+      "profiles": ["core", "rust3d", "offline-audio", "full"],
+      "version": "9.0.1+",
+      "license": "GPL-3.0-or-later (CLI subprocess only)",
+      "nc_restricted": false,
+      "install_cmd": "winget install Gyan.FFmpeg.Essentials (or apt/brew install ffmpeg)",
+      "fallback": "None (universal video/audio muxer)",
+      "cmd": [
+        "{FFMPEG_BIN}", "-v", "error", "-f", "lavfi", "-i", "testsrc=d=0.25:s=320x180:r=24",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-f", "null", "-"
+      ],
+      "timeout_sec": 15
+    },
+    {
+      "id": "ffmpeg-nvenc",
+      "name": "FFmpeg NVIDIA NVENC Hardware Encoder",
+      "tier": 0,
+      "required_core": false,
+      "profiles": ["core", "rust3d", "full"],
+      "version": "9.0.1+",
+      "license": "GPL-3.0-or-later (CLI subprocess only)",
+      "nc_restricted": false,
+      "install_cmd": "Install NVIDIA driver >= 535 + FFmpeg with h264_nvenc",
+      "fallback": "CPU libx264 (-c:v libx264 -preset fast)",
+      "cmd": [
+        "{FFMPEG_BIN}", "-v", "error", "-f", "lavfi", "-i", "testsrc=d=0.25:s=320x180:r=24",
+        "-c:v", "h264_nvenc", "-f", "null", "-"
+      ],
+      "timeout_sec": 15
+    },
+    {
+      "id": "cinema-shader-pack",
+      "name": "Cinema GLSL ES 3.0 Shader Pack",
+      "tier": 0,
+      "required_core": true,
+      "profiles": ["core", "rust3d", "offline-audio", "full"],
+      "version": "1.0.0",
+      "license": "MIT",
+      "nc_restricted": false,
+      "install_cmd": "Included in shaders/cinema_shader_pack.js",
+      "fallback": "FFmpeg eq/noise grading filter",
+      "cmd": [
+        "{PYTHON_EXE}", "-c",
+        "from pathlib import Path; p = Path(r'{ENGINE_ROOT}') / 'shaders' / 'cinema_shader_pack.js'; s = p.read_text(encoding='utf-8'); assert 'agxToneMap' in s and 'filmGrainDither' in s; print('Cinema GLSL shader pack OK')"
+      ],
+      "timeout_sec": 10
+    },
+    {
+      "id": "librosa-audio-spine",
+      "name": "Librosa + SoundFile 48kHz Audio Spine",
+      "tier": 0,
+      "required_core": true,
+      "profiles": ["core", "offline-audio", "full"],
+      "version": "librosa >= 0.11.0 / soundfile >= 0.13.0",
+      "license": "ISC / BSD-3-Clause",
+      "nc_restricted": false,
+      "install_cmd": "pip install -e .[audio]",
+      "fallback": "FFmpeg synthetic PCM wave bed",
+      "cmd": [
+        "{PYTHON_EXE}", "-c",
+        "import librosa, soundfile; print(f'librosa {librosa.__version__}, soundfile {soundfile.__version__}')"
+      ],
+      "timeout_sec": 25
+    },
+    {
+      "id": "faster-whisper-asr",
+      "name": "faster-whisper Offline Word Alignment",
+      "tier": 1,
+      "required_core": false,
+      "profiles": ["offline-audio", "full"],
+      "version": "1.2.1",
+      "license": "MIT",
+      "nc_restricted": false,
+      "install_cmd": "pip install -e .[offline-audio]",
+      "fallback": "Deterministic script word-duration estimator",
+      "cmd": [
+        "{PYTHON_EXE}", "-c",
+        "import faster_whisper; print(f'faster-whisper {faster_whisper.__version__}')"
+      ],
+      "timeout_sec": 20
+    },
+    {
+      "id": "story-rag-brain",
+      "name": "SQLite FTS5 Story RAG & 7-Slot Model Router",
+      "tier": 0,
+      "required_core": true,
+      "profiles": ["core", "rust3d", "offline-audio", "full"],
+      "version": "2.0.0",
+      "license": "MIT OR Apache-2.0",
+      "nc_restricted": false,
+      "install_cmd": "python -m hybrid_engine bootstrap --init-brain",
+      "fallback": "In-memory FTS5 index",
+      "cmd": [
+        "{PYTHON_EXE}", "-c",
+        "import sqlite3, sys; sys.path.insert(0, r'{ENGINE_ROOT}'); from core import model_router, story_ledger, story_search; c = sqlite3.connect(':memory:'); assert c.execute('CREATE VIRTUAL TABLE t USING fts5(x)') is not None; print('FTS5 + 7-slot router OK')"
+      ],
+      "timeout_sec": 10
+    },
+    {
+      "id": "vph-pipe",
+      "name": "vph-pipe Headless Chrome ANGLE/SwiftShader Pipe",
+      "tier": 1,
+      "required_core": false,
+      "profiles": ["core", "rust3d", "full"],
+      "version": "0.2.0",
+      "license": "MIT OR Apache-2.0",
+      "nc_restricted": false,
+      "local_crate": "tools/vph_pipe",
+      "binary_stem": "vph-pipe",
+      "install_cmd": "cargo build --release --manifest-path {ENGINE_ROOT}/tools/vph_pipe/Cargo.toml",
+      "fallback": "Python/FFmpeg lavfi & Deep-EXR compositor",
+      "cmd": [
+        "{TOOLS_BIN}/vph-pipe{EXE}", "--help"
+      ],
+      "timeout_sec": 15
+    },
+    {
+      "id": "mirage-qa",
+      "name": "Mirage Contact-Sheet & Optional Cactus VLM QA",
+      "tier": 2,
+      "required_core": false,
+      "profiles": ["rust3d", "full"],
+      "version": "0.1.1",
+      "license": "MIT OR Apache-2.0",
+      "nc_restricted": false,
+      "local_crate": "tools/mirage_qa",
+      "binary_stem": "mirage_qa",
+      "install_cmd": "cargo build --release --manifest-path {ENGINE_ROOT}/tools/mirage_qa/Cargo.toml (libcactus.dll optional)",
+      "fallback": "core/self_check.py 6-gate pixel/audio/contact-sheet verifier",
+      "cmd": [
+        "{TOOLS_BIN}/mirage_qa{EXE}", "--help"
+      ],
+      "timeout_sec": 15
+    },
+    {
+      "id": "sculta",
+      "name": "Sculta Procedural 3D CSG Engine",
+      "tier": 3,
+      "required_core": false,
+      "profiles": ["rust3d", "full"],
+      "version": "0.4.6",
+      "license": "GPL-3.0-only (CLI subprocess only)",
+      "nc_restricted": false,
+      "git_url": "https://github.com/wrong-nebula/sculta.git",
+      "git_sha": "00e82449f6bc806a746f0d839e329c84250fed1c",
+      "binary_stem": "sculta",
+      "install_cmd": "python -m hybrid_engine bootstrap --profile rust3d --fetch-tools --build-rust",
+      "fallback": "Three.js procedural geometry via vph-pipe",
+      "cmd": ["{TOOLS_BIN}/sculta{EXE}", "--version"],
+      "timeout_sec": 15
+    },
+    {
+      "id": "caulker",
+      "name": "Caulker CSG Room Builder & MCP Server",
+      "tier": 3,
+      "required_core": false,
+      "profiles": ["rust3d", "full"],
+      "version": "0.2.0",
+      "license": "MIT OR Apache-2.0",
+      "nc_restricted": false,
+      "git_url": "https://github.com/wrong-nebula/caulker.git",
+      "git_sha": "6b67119bb24fc5b664a3f96ece4084267888717a",
+      "binary_stem": "caulker",
+      "extra_binaries": ["caulker-mcp"],
+      "install_cmd": "python -m hybrid_engine bootstrap --profile rust3d --fetch-tools --build-rust",
+      "fallback": "Three.js interior box stage",
+      "cmd": ["{TOOLS_BIN}/caulker{EXE}", "spec"],
+      "timeout_sec": 15
+    },
+    {
+      "id": "clipen",
+      "name": "Clipen 2D Vector CAD Engine",
+      "tier": 2,
+      "required_core": false,
+      "profiles": ["rust3d", "full"],
+      "version": "0.6.0",
+      "license": "MIT OR Apache-2.0",
+      "nc_restricted": false,
+      "git_url": "https://github.com/wrong-nebula/clipen.git",
+      "git_sha": "c9d92b14ae34c35ffd7d5f10842fd93a5d9d482a",
+      "binary_stem": "clipen",
+      "install_cmd": "python -m hybrid_engine bootstrap --profile rust3d --fetch-tools --build-rust",
+      "fallback": "SVG/Canvas2D overlay via vph-pipe",
+      "cmd": ["{TOOLS_BIN}/clipen{EXE}", "--version"],
+      "timeout_sec": 15
+    },
+    {
+      "id": "hullyeah",
+      "name": "HullYeah QEM LOD & Mesh Conditioner",
+      "tier": 3,
+      "required_core": false,
+      "profiles": ["rust3d", "full"],
+      "version": "0.4.0",
+      "license": "MIT OR Apache-2.0",
+      "nc_restricted": false,
+      "git_url": "https://github.com/wrong-nebula/hullyeah.git",
+      "git_sha": "da43dee73d5c20b9f2c15b2b71158d02223973be",
+      "binary_stem": "hullyeah",
+      "install_cmd": "python -m hybrid_engine bootstrap --profile rust3d --fetch-tools --build-rust",
+      "fallback": "Unquantized Three.js geometry",
+      "cmd": ["{TOOLS_BIN}/hullyeah{EXE}", "--version"],
+      "timeout_sec": 15
+    },
+    {
+      "id": "bonedry",
+      "name": "BoneDry Character Rigging & XPBD Cloth",
+      "tier": 3,
+      "required_core": false,
+      "profiles": ["rust3d", "full"],
+      "version": "0.2.0",
+      "license": "MIT",
+      "nc_restricted": false,
+      "git_url": "https://github.com/wrong-nebula/bonedry.git",
+      "git_sha": "336d4b4876caeeb7813a79639697c00359a92f07",
+      "binary_stem": "bonedry",
+      "install_cmd": "python -m hybrid_engine bootstrap --profile rust3d --fetch-tools --build-rust",
+      "fallback": "Vertex-shader procedural animation",
+      "cmd": ["{TOOLS_BIN}/bonedry{EXE}", "spec"],
+      "timeout_sec": 15
+    },
+    {
+      "id": "rootcause",
+      "name": "Rootcause Botanical Foliage & Terrain Generator",
+      "tier": 3,
+      "required_core": false,
+      "profiles": ["rust3d", "full"],
+      "version": "0.1.0",
+      "license": "MIT OR Apache-2.0",
+      "nc_restricted": false,
+      "git_url": "https://github.com/wrong-nebula/rootcause.git",
+      "git_sha": "3c993c50bb1ac86576d937660b1fc7a65131b9a1",
+      "binary_stem": "rootcause",
+      "install_cmd": "python -m hybrid_engine bootstrap --profile rust3d --fetch-tools --build-rust",
+      "fallback": "Procedural instanced cone/billboard canopy",
+      "cmd": ["{TOOLS_BIN}/rootcause{EXE}", "spec"],
+      "timeout_sec": 15
+    },
+    {
+      "id": "jolteon",
+      "name": "Jolteon Vulkan / Deep-EXR 3D Renderer",
+      "tier": 3,
+      "required_core": false,
+      "profiles": ["rust3d", "full"],
+      "version": "0.1.0",
+      "license": "MIT",
+      "nc_restricted": false,
+      "git_url": "https://github.com/wrong-nebula/jolteon.git",
+      "git_sha": "9c8e39de6ce9875bf9a58c1df6aaad254bfb721c",
+      "binary_stem": "jolteon",
+      "cargo_features": ["gpu"],
+      "install_cmd": "python -m hybrid_engine bootstrap --profile rust3d --fetch-tools --build-rust",
+      "fallback": "Three.js WebGL2/SwiftShader via vph-pipe",
+      "cmd": ["{TOOLS_BIN}/jolteon{EXE}", "spec"],
+      "timeout_sec": 15
+    },
+    {
+      "id": "opencastle",
+      "name": "OpenCastle Architectural Kit Library",
+      "tier": 3,
+      "required_core": false,
+      "profiles": ["rust3d", "full"],
+      "version": "0.1.0",
+      "license": "MIT OR Apache-2.0",
+      "nc_restricted": false,
+      "git_url": "https://github.com/wrong-nebula/opencastle.git",
+      "git_sha": "1de4ef96f633de097c249d76ce3456e511460fa8",
+      "install_cmd": "python -m hybrid_engine bootstrap --profile rust3d --fetch-tools",
+      "fallback": "Caulker procedural halls",
+      "cmd": [
+        "{PYTHON_EXE}", "-c",
+        "from pathlib import Path; assert (Path(r'{TOOLS_EXTERNAL}') / 'opencastle').is_dir(); print('opencastle repo OK')"
+      ],
+      "timeout_sec": 10
+    },
+    {
+      "id": "wrong-planner",
+      "name": "Wrong-Nebula Planner MCP Gateway",
+      "tier": 2,
+      "required_core": false,
+      "profiles": ["rust3d", "full"],
+      "version": "0.1.0",
+      "license": "MIT OR Apache-2.0",
+      "nc_restricted": false,
+      "git_url": "https://github.com/wrong-nebula/planner.git",
+      "git_sha": "befafb78f09085321425d5f013f18cb67598b528",
+      "install_cmd": "python -m hybrid_engine bootstrap --profile rust3d --fetch-tools",
+      "fallback": "factories/brain_router.py",
+      "cmd": [
+        "{PYTHON_EXE}", "-c",
+        "from pathlib import Path; assert (Path(r'{TOOLS_EXTERNAL}') / 'wrong-planner' / 'gateway.py').is_file(); print('wrong-planner gateway OK')"
+      ],
+      "timeout_sec": 10
+    },
+    {
+      "id": "tiny-nedo",
+      "name": "Tiny-NeDO WebGPU Cloth & Soft-Body",
+      "tier": 2,
+      "required_core": false,
+      "profiles": ["rust3d", "full"],
+      "version": "0.1.0",
+      "license": "Apache-2.0",
+      "nc_restricted": false,
+      "git_url": "https://github.com/wrong-nebula/tinyNeDO.git",
+      "git_sha": "d191873e9884e951caafde9fc64914d63d9a00c0",
+      "install_cmd": "python -m hybrid_engine bootstrap --profile rust3d --fetch-tools",
+      "fallback": "BoneDry XPBD cloth",
+      "cmd": [
+        "{PYTHON_EXE}", "-c",
+        "from pathlib import Path; assert (Path(r'{TOOLS_EXTERNAL}') / 'tiny-nedo').is_dir(); print('tinyNeDO bundle OK')"
+      ],
+      "timeout_sec": 10
+    },
+    {
+      "id": "effectcraft-wgpu",
+      "name": "EffectCraft Pure-Rust WGPU Compositor",
+      "tier": 2,
+      "required_core": false,
+      "profiles": ["rust3d", "full"],
+      "version": "0.25.1",
+      "license": "MIT OR Apache-2.0",
+      "nc_restricted": false,
+      "git_url": "https://github.com/storytold/effectcraft.git",
+      "git_sha": "86af5cba7f6976fe2b4561df4e8021ba807591f5",
+      "binary_stem": "effectcraft-cli",
+      "install_cmd": "python -m hybrid_engine bootstrap --profile full --fetch-tools --build-rust",
+      "fallback": "shaders/cinema_shader_pack.js via vph-pipe",
+      "cmd": ["{TOOLS_BIN}/effectcraft-cli{EXE}", "--empty", "info", "--json"],
+      "timeout_sec": 15
+    },
+    {
+      "id": "pixelfx",
+      "name": "PixelFX 2.5D Procedural VFX Suite",
+      "tier": 2,
+      "required_core": false,
+      "profiles": ["full"],
+      "version": "0.3.1",
+      "license": "MIT",
+      "nc_restricted": false,
+      "git_url": "https://github.com/patch-gg/pixelfx.git",
+      "git_sha": "5294518ce7c72e48b6100a744596e0acf57f2826",
+      "install_cmd": "python -m hybrid_engine bootstrap --profile full --fetch-tools",
+      "fallback": "Canvas2D procedural sprites",
+      "cmd": [
+        "{PYTHON_EXE}", "-c",
+        "from pathlib import Path; assert (Path(r'{TOOLS_EXTERNAL}') / 'pixelfx' / 'package.json').is_file(); print('pixelfx source OK')"
+      ],
+      "timeout_sec": 10
+    },
+    {
+      "id": "motionity",
+      "name": "Motionity Keyframe Motion Templates",
+      "tier": 2,
+      "required_core": false,
+      "profiles": ["full"],
+      "version": "1.0.0",
+      "license": "GPL-3.0 (standalone web tool)",
+      "nc_restricted": false,
+      "git_url": "https://github.com/alyssaxuu/motionity.git",
+      "git_sha": "5843fa14c2fabc72d1bcabf442acf6062ce71387",
+      "install_cmd": "python -m hybrid_engine bootstrap --profile full --fetch-tools",
+      "fallback": "F4 HTML/Canvas/SVG timelines",
+      "cmd": [
+        "{PYTHON_EXE}", "-c",
+        "from pathlib import Path; assert (Path(r'{TOOLS_EXTERNAL}') / 'motionity').is_dir(); print('motionity OK')"
+      ],
+      "timeout_sec": 10
+    },
+    {
+      "id": "video-shotcraft",
+      "name": "Video Shotcraft Camera Grammar Reference",
+      "tier": 2,
+      "required_core": false,
+      "profiles": ["full"],
+      "version": "1.0.0",
+      "license": "MIT",
+      "nc_restricted": false,
+      "git_url": "https://github.com/Vincentwei1021/video-shotcraft.git",
+      "git_sha": "59f3e9b9e936ff2bce0e18446226d770a3f2f61f",
+      "install_cmd": "python -m hybrid_engine bootstrap --profile full --fetch-tools",
+      "fallback": "Built-in C1 camera trajectories",
+      "cmd": [
+        "{PYTHON_EXE}", "-c",
+        "from pathlib import Path; assert (Path(r'{TOOLS_EXTERNAL}') / 'video-shotcraft').is_dir(); print('shotcraft OK')"
+      ],
+      "timeout_sec": 10
+    },
+    {
+      "id": "manimgx-rgba-pipe",
+      "name": "ManimGX GPU RGBA Pipe (Optional Python 3.14)",
+      "tier": 2,
+      "required_core": false,
+      "profiles": ["full"],
+      "version": "0.1.1",
+      "license": "MIT",
+      "nc_restricted": false,
+      "install_cmd": "pip install manimgx (inside optional Python 3.14 venv; set MANIMGX_PYTHON)",
+      "fallback": "Clipen SVG / WebGL2 Canvas2D equation overlay via vph-pipe",
+      "cmd": [
+        "{MANIMGX_PYTHON}", "-c",
+        "import manimgx; from manimgx.rendering.film import Cut; assert hasattr(manimgx.config, 'background_opacity'); print('manimgx FrameSink RGBA ready')"
+      ],
+      "timeout_sec": 15
+    },
+    {
+      "id": "lemo-opuscar-nc",
+      "name": "Lemo-Opuscar 99 Styles (OPT-IN NON-COMMERCIAL ONLY)",
+      "tier": 3,
+      "required_core": false,
+      "profiles": [],
+      "version": "2026.11",
+      "license": "MIT (code) / CC-BY-NC-4.0 (docs & style prompts — NON-COMMERCIAL OPT-IN ONLY)",
+      "nc_restricted": true,
+      "git_url": "https://github.com/lemomo-ai/lemo-opuscar.git",
+      "git_sha": "8ca0dd805e214bcc1d30714cd5b9d21cc02a454b",
+      "install_cmd": "python -m hybrid_engine bootstrap --fetch-tools --with-nc-styles (non-commercial builds only)",
+      "fallback": "Built-in MIT/Apache-2.0 cinema_shader_pack.js looks",
+      "cmd": [
+        "{PYTHON_EXE}", "-c",
+        "from pathlib import Path; assert (Path(r'{TOOLS_EXTERNAL}') / 'lemo-opuscar-nc').is_dir(); print('lemo-opuscar NC pack installed')"
+      ],
+      "timeout_sec": 10
+    }
+  ]
+}

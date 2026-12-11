@@ -1,0 +1,14 @@
+title = "VPH Security & Secret Scan Policy"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow synthetic dummy test keys in unit tests only"
+paths = [
+  '''tests/test_.*\.py$''',
+]
+regexes = [
+  '''AIzaSy(Test|Bad|Fake|Super|Vault|KeySlot|Selftest)[A-Za-z0-9_-]*''',
+  '''AIza(Secret|Test\d*)[A-Za-z0-9_-]*''',
+]

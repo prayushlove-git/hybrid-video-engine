@@ -1,0 +1,82 @@
+name: Hybrid Video Engine CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  hygiene-and-guards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Enforce 2 MB tracked-file limit & zero bloat/PII rules
+        run: |
+          python3 - <<'PY'
+          import json, re, subprocess
+          from pathlib import Path
+
+          tracked = subprocess.check_output(["git", "ls-files", "-z"]).split(b"\0")
+          oversized = []
+          for raw in tracked:
+              if not raw:
+                  continue
+              p = Path(raw.decode("utf-8"))
+              sz = p.stat().st_size
+              if sz > 2 * 1024 * 1024:
+                  oversized.append((str(p), sz))
+          assert not oversized, f"Tracked files > 2MB: {oversized}"
+
+          packs = [p for p in Path(".").rglob("cinema_shader_pack.js") if "vendor" not in p.parts]
+          assert packs == [Path("shaders/cinema_shader_pack.js")], f"Duplicate shader pack: {packs}"
+          assert not Path("config/rotator_policy.json").exists(), "Live rotator_policy.json must not be committed"
+          assert not Path("config/api_keys_vault.json").exists(), "Live api_keys_vault.json must not be committed"
+
+          sha40 = re.compile(r"^[0-9a-f]{40}$")
+          manifest = json.loads(Path("tools/manifest.json").read_text(encoding="utf-8"))
+          for t in manifest["tools"]:
+              if "git_url" in t or "git_sha" in t:
+                  assert sha40.match(t["git_sha"]), f"Bad git_sha for {t['id']}: {t.get('git_sha')}"
+          print(f"Hygiene OK: {len(tracked)-1} tracked files checked, {len(manifest['tools'])} tool entries valid.")
+          PY
+
+  rust-unit-tests:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test mirage_qa crate
+        run: cargo test --manifest-path tools/mirage_qa/Cargo.toml
+      - name: Test vph-pipe crate
+        run: cargo test --manifest-path tools/vph_pipe/Cargo.toml
+
+  python-suite:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install FFmpeg (Ubuntu)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install FFmpeg (Windows)
+        if: runner.os == 'Windows'
+        uses: FedericoCarboni/setup-ffmpeg@v3
+      - name: Install package with dev/audio extras
+        run: python -m pip install --upgrade pip && pip install -e ".[audio,dev]"
+      - name: Initialize portable brain & run doctor + pytest
+        run: |
+          hybrid-engine bootstrap --profile core --init-brain --non-interactive
+          hybrid-engine doctor --strict
+          pytest -v

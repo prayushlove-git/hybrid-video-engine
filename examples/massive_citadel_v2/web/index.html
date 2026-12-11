@@ -1,0 +1,505 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin:0; padding:0; width:100vw; height:100vh; overflow:hidden; background:#070910; }
+  canvas { display:block; width:100%; height:100%; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="app"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
+import { CINEMA_GLSL_COMMON } from '../../../shaders/cinema_shader_pack.js';
+
+const canvas = document.getElementById('app');
+const initW = window.innerWidth || 1920;
+const initH = window.innerHeight || 1080;
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(initW, initH, false);
+renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.NoToneMapping; // Handled in cinema_shader_pack AgX post-pass!
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+
+const rtTarget = new THREE.WebGLRenderTarget(initW, initH, {
+  type: THREE.HalfFloatType,
+  minFilter: THREE.LinearFilter,
+  magFilter: THREE.LinearFilter,
+  depthBuffer: true,
+});
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x161b2a, 0.0052);
+
+const camera = new THREE.PerspectiveCamera(46, initW / initH, 0.5, 600);
+
+// 1. Deterministic FBM noise helpers for terrain + clouds
+function hash2(x, y) {
+  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+  return s - Math.floor(s);
+}
+function vnoise(x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y);
+  const fx = x - ix, fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+  const a = hash2(ix, iy), b = hash2(ix + 1, iy), c = hash2(ix, iy + 1), d = hash2(ix + 1, iy + 1);
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+function fbm(x, y) {
+  let v = 0, amp = 0.5, freq = 1.0;
+  for (let i = 0; i < 5; i++) {
+    v += amp * vnoise(x * freq, y * freq);
+    freq *= 2.04;
+    amp *= 0.48;
+  }
+  return v;
+}
+function ridge(x, y) {
+  return 1.0 - Math.abs(fbm(x, y) * 2.0 - 1.0);
+}
+
+// 2. Procedural Twilight Sky & FBM Storm Clouds Dome
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  depthWrite: false,
+  uniforms: { uTime: { value: 0 } },
+  vertexShader: `
+    varying vec3 vWorldPos;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldPos = wp.xyz;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: `
+    varying vec3 vWorldPos;
+    uniform float uTime;
+    float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+    float vn(vec2 p){
+      vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.0-2.0*f);
+      return mix(mix(h2(i),h2(i+vec2(1,0)),u.x), mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),u.x), u.y);
+    }
+    float cfbm(vec2 p){
+      float v=0.0, a=0.5;
+      for(int i=0;i<5;i++){ v+=a*vn(p); p=p*2.05+vec2(1.7,9.2); a*=0.5; }
+      return v;
+    }
+    void main() {
+      vec3 dir = normalize(vWorldPos);
+      float elev = clamp(dir.y, -0.2, 1.0);
+      vec3 zenith = vec3(0.018, 0.032, 0.085);
+      vec3 midSky = vec3(0.065, 0.095, 0.21);
+      vec3 horizon = vec3(0.42, 0.24, 0.14);
+      vec3 col = mix(horizon, midSky, smoothstep(-0.02, 0.22, elev));
+      col = mix(col, zenith, smoothstep(0.18, 0.72, elev));
+
+      // Directional sunset glow near (-0.6, 0.15, -0.78) behind citadel
+      vec3 sunDir = normalize(vec3(-0.62, 0.16, -0.76));
+      float sunAmt = max(dot(dir, sunDir), 0.0);
+      col += vec3(1.15, 0.56, 0.20) * pow(sunAmt, 9.0) * 0.75;
+      col += vec3(1.6, 0.95, 0.45) * pow(sunAmt, 64.0) * 0.95;
+
+      // Drifting FBM storm cloud deck
+      if (dir.y > 0.01) {
+        vec2 uvC = dir.xz / (dir.y + 0.18) * 1.45 + vec2(uTime * 0.014, uTime * 0.006);
+        float c = cfbm(uvC);
+        float mask = smoothstep(0.42, 0.78, c) * smoothstep(0.01, 0.18, dir.y);
+        vec3 cloudLit = mix(vec3(0.04, 0.05, 0.09), vec3(0.75, 0.36, 0.18), pow(sunAmt, 3.0) * 0.85 + 0.12);
+        col = mix(col, cloudLit, mask * 0.78);
+      }
+
+      // Faint upper sky stars
+      vec2 starUv = floor(dir.xz / max(dir.y, 0.05) * 140.0);
+      float st = step(0.9965, h2(starUv)) * smoothstep(0.28, 0.65, elev);
+      col += vec3(0.75, 0.85, 1.0) * st * 0.8;
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+});
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(380, 48, 32), skyMat));
+
+// 3. Carved Basalt Chasm & Encircling Jagged Peaks (PlaneGeometry displaced cleanly)
+const terrainGeo = new THREE.PlaneGeometry(460, 460, 190, 190);
+terrainGeo.rotateX(-Math.PI / 2);
+const posAttr = terrainGeo.attributes.position;
+const colors = new Float32Array(posAttr.count * 3);
+for (let i = 0; i < posAttr.count; i++) {
+  const x = posAttr.getX(i);
+  const z = posAttr.getZ(i);
+  const distCenter = Math.hypot(x, z);
+  // Keep canyon open around central basalt monolith & viaduct corridor (z in [-5, +85], |x| < 18)
+  const islandClear = smoothstepJS(19.0, 48.0, distCenter);
+  const viaductChasm = 1.0 - Math.exp(-Math.pow(x / 34.0, 2.0)) * smoothstepJS(-5.0, 14.0, z) * (1.0 - smoothstepJS(75.0, 125.0, z));
+  const rim = smoothstepJS(64.0, 175.0, distCenter);
+
+  const r1 = ridge(x * 0.014 + 4.2, z * 0.014 - 1.7);
+  const r2 = fbm(x * 0.045, z * 0.045);
+  let y = -20.5 + (r1 * 48.0 + r2 * 14.0) * islandClear * viaductChasm + Math.pow(rim, 1.35) * 76.0 * (0.45 + 0.65 * r1);
+  // Subtle jagged riverbank shelf near sea level
+  if (distCenter < 22.0) y = Math.min(y, -16.5);
+  posAttr.setY(i, y);
+
+  // Dark obsidian slate elevation tint (keeps glowing beacon & torches hero contrast high!)
+  const t = Math.min(1.0, Math.max(0.0, (y + 18.0) / 70.0));
+  colors[i * 3 + 0] = 0.025 + 0.065 * t + 0.025 * r2;
+  colors[i * 3 + 1] = 0.032 + 0.075 * t + 0.025 * r2;
+  colors[i * 3 + 2] = 0.052 + 0.115 * t + 0.035 * r2;
+}
+function smoothstepJS(e0, e1, x) {
+  const t = Math.max(0.0, Math.min(1.0, (x - e0) / (e1 - e0)));
+  return t * t * (3.0 - 2.0 * t);
+}
+terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+terrainGeo.computeVertexNormals();
+const terrainMat = new THREE.MeshStandardMaterial({
+  vertexColors: true,
+  roughness: 0.90,
+  metalness: 0.06,
+  flatShading: true,
+});
+const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+terrainMesh.receiveShadow = true;
+terrainMesh.castShadow = true;
+scene.add(terrainMesh);
+
+// 4. Shimmering Abyssal Gorge Water Shader (y = -13.2m)
+const waterMat = new THREE.ShaderMaterial({
+  transparent: false,
+  uniforms: { uTime: { value: 0 }, uCamPos: { value: new THREE.Vector3() } },
+  vertexShader: `
+    varying vec3 vWorld;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorld = wp.xyz;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: `
+    varying vec3 vWorld;
+    uniform float uTime;
+    uniform vec3 uCamPos;
+    void main() {
+      vec2 p = vWorld.xz * 0.22;
+      float w1 = sin(p.x * 2.1 + uTime * 1.4) * cos(p.y * 1.7 - uTime * 1.1);
+      float w2 = sin(p.x * 4.8 - uTime * 2.0 + p.y * 2.9) * 0.45;
+      vec3 n = normalize(vec3((w1 + w2) * 0.11, 1.0, (w1 - w2) * 0.11));
+      vec3 V = normalize(uCamPos - vWorld);
+      float fres = pow(1.0 - max(dot(V, n), 0.0), 4.0);
+      vec3 R = reflect(-V, n);
+      vec3 sunDir = normalize(vec3(-0.62, 0.16, -0.76));
+      float spec = pow(max(dot(R, sunDir), 0.0), 42.0);
+      float spireRef = pow(max(dot(R, normalize(vec3(0.0, 0.4, 0.0) - vWorld * vec3(1,0,1))), 0.0), 12.0) * exp(-length(vWorld.xz) * 0.018);
+
+      vec3 deepCol = vec3(0.015, 0.028, 0.055);
+      vec3 skyRef = mix(vec3(0.05, 0.08, 0.16), vec3(0.45, 0.24, 0.14), smoothstep(-0.2, 0.8, -R.z));
+      vec3 col = mix(deepCol, skyRef, 0.25 + 0.70 * fres);
+      col += vec3(1.5, 0.78, 0.28) * spec * 1.4;
+      col += vec3(1.1, 0.55, 0.18) * spireRef * 0.45;
+
+      float fogF = 1.0 - exp(-pow(length(uCamPos - vWorld) * 0.0052, 2.0));
+      col = mix(col, vec3(0.085, 0.105, 0.165), fogF);
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+});
+const waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(460, 460), waterMat);
+waterMesh.rotation.x = -Math.PI / 2;
+waterMesh.position.y = -13.2;
+scene.add(waterMesh);
+
+// 5. Drifting Abyss Mist Ribbon Layer (y = -8.5m, Additive/Soft translucent FBM mist)
+const mistMat = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  uniforms: { uTime: { value: 0 } },
+  vertexShader: `varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+  fragmentShader: `
+    varying vec3 vW;
+    uniform float uTime;
+    float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+    float vn(vec2 p){ vec2 i=floor(p),f=fract(p); vec2 u=f*f*(3.0-2.0*f); return mix(mix(h2(i),h2(i+vec2(1,0)),u.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),u.x),u.y); }
+    void main() {
+      vec2 uv = vW.xz * 0.025 + vec2(uTime * 0.035, -uTime * 0.015);
+      float m = vn(uv) * 0.65 + vn(uv * 2.4 + 3.1) * 0.35;
+      float edge = smoothstep(210.0, 45.0, length(vW.xz));
+      float a = smoothstep(0.42, 0.85, m) * 0.32 * edge;
+      vec3 c = mix(vec3(0.14, 0.19, 0.30), vec3(0.55, 0.35, 0.22), smoothstep(80.0, 5.0, length(vW.xz)) * 0.5);
+      gl_FragColor = vec4(c, a);
+    }
+  `,
+});
+const mistPlane = new THREE.Mesh(new THREE.PlaneGeometry(420, 420), mistMat);
+mistPlane.rotation.x = -Math.PI / 2;
+mistPlane.position.y = -7.5;
+scene.add(mistPlane);
+
+// 6. Lighting: Golden Horizon Key (Shadow caster) + Cool Indigo Rim + Torch/Beacon Point Lights
+const sunLight = new THREE.DirectionalLight(0xffb56b, 2.35);
+sunLight.position.set(-72, 48, -88);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.left = -85;
+sunLight.shadow.camera.right = 85;
+sunLight.shadow.camera.top = 85;
+sunLight.shadow.camera.bottom = -45;
+sunLight.shadow.camera.near = 10;
+sunLight.shadow.camera.far = 260;
+sunLight.shadow.bias = -0.0005;
+scene.add(sunLight);
+
+const hemiLight = new THREE.HemisphereLight(0x4b74bf, 0x120f14, 0.78);
+scene.add(hemiLight);
+
+const frontCoolFill = new THREE.DirectionalLight(0x6692eb, 1.05);
+frontCoolFill.position.set(55, 34, 80);
+scene.add(frontCoolFill);
+
+const beaconLight = new THREE.PointLight(0xffae3a, 1800, 120, 1.6);
+beaconLight.position.set(0, 47.0, 0);
+scene.add(beaconLight);
+
+const gateLight = new THREE.PointLight(0xff7722, 650, 45, 1.7);
+gateLight.position.set(0, 4.5, 15.5);
+scene.add(gateLight);
+
+// 7. Volumetric God-Ray Cones + Embers Particle Shader
+const rayMat = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  blending: THREE.AdditiveBlending,
+  uniforms: { uTime: { value: 0 } },
+  vertexShader: `varying vec2 vUv; varying float vView; void main(){ vUv=uv; vec4 mv=modelViewMatrix*vec4(position,1.0); vView=-mv.z; gl_Position=projectionMatrix*mv; }`,
+  fragmentShader: `
+    varying vec2 vUv; varying float vView; uniform float uTime;
+    void main() {
+      float axial = sin(vUv.y * 3.14159);
+      float streak = 0.65 + 0.35 * sin(vUv.x * 28.0 + uTime * 0.7);
+      float a = pow(axial, 2.2) * vUv.y * streak * 0.042;
+      gl_FragColor = vec4(vec3(1.0, 0.65, 0.28), a);
+    }
+  `,
+});
+for (const [rx, rz, rotZ] of [[-12, -4, -0.45], [8, 4, -0.38], [-3, 18, -0.42]]) {
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(22, 110, 24, 1, true), rayMat);
+  cone.position.set(rx, 46, rz);
+  cone.rotation.z = rotZ;
+  cone.rotation.x = 0.28;
+  scene.add(cone);
+}
+
+// Embers GPU shader points (crisp fiery bokeh sparks, NOT snow!)
+const emberN = 260;
+const emberPos = new Float32Array(emberN * 3);
+const emberSeed = new Float32Array(emberN * 3);
+for (let i = 0; i < emberN; i++) {
+  const ang = hash2(i, 1.3) * Math.PI * 2;
+  const rad = 6.0 + Math.pow(hash2(i, 2.7), 0.7) * 48.0;
+  emberPos[i * 3 + 0] = Math.cos(ang) * rad * 0.65;
+  emberPos[i * 3 + 1] = -12.0 + hash2(i, 4.1) * 65.0;
+  emberPos[i * 3 + 2] = Math.sin(ang) * rad * 0.8 + 18.0 * hash2(i, 5.9);
+  emberSeed[i * 3 + 0] = 0.6 + hash2(i, 7.1) * 1.4;
+  emberSeed[i * 3 + 1] = hash2(i, 8.3) * 6.283;
+  emberSeed[i * 3 + 2] = 0.9 + hash2(i, 9.7) * 1.8;
+}
+const emberGeo = new THREE.BufferGeometry();
+emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
+emberGeo.setAttribute('aSeed', new THREE.BufferAttribute(emberSeed, 3));
+const emberMat = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  uniforms: { uTime: { value: 0 } },
+  vertexShader: `
+    attribute vec3 aSeed;
+    uniform float uTime;
+    varying float vAlpha;
+    void main() {
+      vec3 p = position;
+      float rise = mod(p.y + uTime * (1.8 * aSeed.x) + 12.0, 68.0) - 12.0;
+      p.y = rise;
+      p.x += sin(uTime * 1.2 + aSeed.y + p.y * 0.12) * 1.8;
+      p.z += cos(uTime * 0.9 + aSeed.y + p.y * 0.10) * 1.6;
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      gl_PointSize = aSeed.z * (160.0 / max(-mv.z, 6.0));
+      vAlpha = smoothstep(-12.0, -2.0, rise) * smoothstep(56.0, 38.0, rise);
+      gl_Position = projectionMatrix * mv;
+    }
+  `,
+  fragmentShader: `
+    varying float vAlpha;
+    void main() {
+      float d = length(gl_PointCoord - 0.5) * 2.0;
+      if (d > 1.0) discard;
+      float glow = pow(1.0 - d, 2.6);
+      gl_FragColor = vec4(1.0, 0.45, 0.10, glow * vAlpha * 0.88);
+    }
+  `,
+});
+scene.add(new THREE.Points(emberGeo, emberMat));
+
+// 8. Load Massive Sculta GLB + Inject Procedural Surface Roughness Variation
+let astrolabeNode = null;
+const loader = new GLTFLoader();
+const glbReadyPromise = (async () => {
+  const gltf = await loader.loadAsync('./assets/massive_citadel.glb');
+  const root = gltf.scene;
+  root.traverse((obj) => {
+    if (obj.name && obj.name.includes('astrolabe')) astrolabeNode = obj;
+    if (obj.isMesh) {
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+      if (obj.material && obj.material.isMeshStandardMaterial) {
+        const m = obj.material;
+        const nameLower = (m.name || '').toLowerCase();
+        if (nameLower.includes('lantern')) {
+          m.emissiveIntensity = 2.6;
+        } else if (!nameLower.includes('gold')) {
+          // Procedural triplanar rock/stone weathering perturbation in Three.js standard shader
+          m.onBeforeCompile = (shader) => {
+            shader.vertexShader = 'varying vec3 vCitPos;\n' + shader.vertexShader.replace(
+              '#include <begin_vertex>',
+              '#include <begin_vertex>\nvCitPos = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+            );
+            shader.fragmentShader = 'varying vec3 vCitPos;\nfloat ch3(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,37.719))) * 43758.5453); }\n' +
+              shader.fragmentShader.replace(
+                '#include <color_fragment>',
+                `#include <color_fragment>
+                 float mortar = sin(vCitPos.y * 2.4) * sin((vCitPos.x + vCitPos.z) * 1.8);
+                 float grain = ch3(floor(vCitPos * 3.5));
+                 diffuseColor.rgb *= (0.84 + 0.24 * grain - 0.08 * step(0.88, mortar));`
+              );
+          };
+        }
+      }
+    }
+  });
+  scene.add(root);
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
+})();
+
+// 9. Post-Processing Pass using verified `cinema_shader_pack.js` (`agxToneMap`, `softHalation`, `opticalDepthVignette`, `filmGrainDither`)
+const SHADER_PACK_BODY = CINEMA_GLSL_COMMON
+  .replace('#version 300 es', '')
+  .replace('precision highp float;', '');
+
+const postScene = new THREE.Scene();
+const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const postMat = new THREE.ShaderMaterial({
+  glslVersion: THREE.GLSL3,
+  depthTest: false,
+  depthWrite: false,
+  uniforms: {
+    tDiffuse: { value: rtTarget.texture },
+    uFrame: { value: 0 },
+    uResolution: { value: new THREE.Vector2(initW, initH) },
+  },
+  vertexShader: `out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+  fragmentShader: `
+    ${SHADER_PACK_BODY}
+    in vec2 vUv;
+    out vec4 outColor;
+    uniform sampler2D tDiffuse;
+    uniform float uFrame;
+    uniform vec2 uResolution;
+    void main() {
+      vec3 col = texture(tDiffuse, vUv).rgb;
+      // Clean high-threshold radial halation ONLY around emissive torches/beacon (prevents blowing out sunlit masonry)
+      vec3 bloom = vec3(0.0);
+      vec2 px = vec2(4.0) / uResolution;
+      for (int i = 0; i < 8; i++) {
+        float ang = float(i) * 0.785398;
+        vec2 off = vec2(cos(ang), sin(ang)) * px;
+        vec3 s1 = texture(tDiffuse, clamp(vUv + off, 0.001, 0.999)).rgb;
+        vec3 s2 = texture(tDiffuse, clamp(vUv + off * 2.2, 0.001, 0.999)).rgb;
+        float b1 = max(dot(s1, vec3(0.3, 0.6, 0.1)) - 2.15, 0.0);
+        float b2 = max(dot(s2, vec3(0.3, 0.6, 0.1)) - 2.15, 0.0);
+        bloom += s1 * b1 * 0.045 + s2 * b2 * 0.030;
+      }
+      col += clamp(bloom, 0.0, 0.45) * vec3(1.0, 0.68, 0.30);
+      col = opticalDepthVignette(col, vUv, vec3(0.008, 0.011, 0.020), 0.34);
+      col = agxToneMap(col, 1.15);
+      col = filmGrainDither(col, gl_FragCoord.xy, uint(uFrame), 2026U, 0.011);
+      outColor = vec4(col, 1.0);
+    }
+  `,
+});
+postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat));
+
+// 10. C1 Three-Stage Cinematic Camera Trajectory (`tSec in 0..10s`, wide clearance + 15% crown headroom!)
+const camCurvePos = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-22.0,  5.5, 74.0),  // 0.0s: sweeping canyon view across arched viaduct & water gorge
+  new THREE.Vector3( 24.0, 16.0, 58.0),  // 2.2s: soaring past bridge piers & glowing gatehouse bastions
+  new THREE.Vector3( 72.0, 38.0, 32.0),  // 4.5s: wide orbit around flying buttresses + full astrolabe clearance
+  new THREE.Vector3( 46.0, 58.0,-44.0),  // 6.8s: golden twilight rim behind gothic cathedral
+  new THREE.Vector3(-34.0, 66.0,-64.0),  // 9.0s: majestic wide overlook past Astrolabe + mist gorge
+]);
+const camCurveTgt = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(0.0, 19.0,  8.0),
+  new THREE.Vector3(0.0, 24.0,  4.0),
+  new THREE.Vector3(0.0, 23.0,  0.0),
+  new THREE.Vector3(0.0, 29.0,  0.0),
+  new THREE.Vector3(0.0, 25.0,  4.0),
+]);
+
+let lastW = initW, lastH = initH;
+window.renderAt = async function(tSec, env) {
+  await glbReadyPromise;
+  const w = (env && env.width) ? env.width : (window.innerWidth || initW);
+  const h = (env && env.height) ? env.height : (window.innerHeight || initH);
+  if (w !== lastW || h !== lastH) {
+    renderer.setSize(w, h, false);
+    rtTarget.setSize(w, h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    postMat.uniforms.uResolution.value.set(w, h);
+    lastW = w; lastH = h;
+  }
+
+  const pObj = (env && env.params) ? env.params : (window.__VPH_PARAMS || {});
+  const tOffset = Number(pObj.tOffset || 0.0);
+  const totalDur = Number(pObj.totalDur || (env && env.duration) || 9.0);
+  const globalT = tOffset + tSec;
+  const u = Math.min(1.0, Math.max(0.0, globalT / totalDur));
+  const ease = u * u * (3.0 - 2.0 * u);
+
+  camera.position.copy(camCurvePos.getPoint(ease));
+  camera.lookAt(camCurveTgt.getPoint(ease));
+
+  skyMat.uniforms.uTime.value = globalT;
+  waterMat.uniforms.uTime.value = globalT;
+  waterMat.uniforms.uCamPos.value.copy(camera.position);
+  mistMat.uniforms.uTime.value = globalT;
+  rayMat.uniforms.uTime.value = globalT;
+  emberMat.uniforms.uTime.value = globalT;
+  postMat.uniforms.uFrame.value = Math.round(globalT * 24);
+
+  if (astrolabeNode) {
+    astrolabeNode.rotation.y = globalT * 0.45;
+  }
+  beaconLight.intensity = 1750 + Math.sin(globalT * 5.0) * 260;
+
+  renderer.setRenderTarget(rtTarget);
+  renderer.render(scene, camera);
+  renderer.setRenderTarget(null);
+  renderer.render(postScene, postCam);
+};
+
+// Warm initial render so page load checks succeed immediately
+glbReadyPromise.then(() => window.renderAt(0.0, { width: initW, height: initH, duration: 9.0 }));
+</script>
+</body>
+</html>

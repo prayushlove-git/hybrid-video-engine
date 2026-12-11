@@ -1,0 +1,117 @@
+{
+  "name": "citadel_showcase",
+  "fps": 24,
+  "proxy_res": [960, 540],
+  "final_res": [1920, 1080],
+  "assets": [
+    {
+      "id": "castle",
+      "kind": "sculta",
+      "src": "castle.sculta",
+      "out": "castle.glb"
+    },
+    {
+      "id": "courtyard",
+      "kind": "caulker",
+      "src": "courtyard.caulk",
+      "out": "courtyard.glb"
+    },
+    {
+      "id": "sentinel",
+      "kind": "bonedry",
+      "src": "sentinel.bd",
+      "out": "sentinel.glb"
+    },
+    {
+      "id": "sentinel_cutout",
+      "kind": "jolteon_transparent",
+      "src": "build/assets/sentinel.glb",
+      "out": "sentinel_cutout.png",
+      "res": "960x1080"
+    },
+    {
+      "id": "castle_turn6",
+      "kind": "jolteon_turn6",
+      "src": "build/assets/castle.glb",
+      "out": "castle_turn6.png"
+    }
+  ],
+  "beats": [
+    {
+      "id": "b1",
+      "type": "deep_exr",
+      "frames": 96,
+      "pt_spp": 8,
+      "jolt_template": "b1_exterior.jolt.tmpl",
+      "asset_deps": ["castle"],
+      "zoom_end": 1.12,
+      "max_pan_x": 0.008,
+      "center_xy": [0.0, -0.02],
+      "exposure": 1.25,
+      "rgba_cutouts": [
+        {
+          "asset": "sentinel_cutout",
+          "scale_h_frac": 0.30,
+          "zoom_boost": 0.07,
+          "x_frac": 0.23,
+          "y_frac": 0.56,
+          "dx_px": 28.0,
+          "dy_px": 10.0,
+          "bob_px": 4.0
+        }
+      ],
+      "manimgx_overlay": {
+        "script": "hero_beacon_math.py",
+        "scene_class": "CitadelVectorHUD",
+        "params": {"label": "OBSIDIAN CITADEL  -  RUST 3D + CUDA AGX"}
+      }
+    },
+    {
+      "id": "b2",
+      "type": "jolteon_realtime",
+      "frames": 72,
+      "jolt_template": "b2_orbit.jolt.tmpl",
+      "asset_deps": ["castle"],
+      "az_range": [-22.0, 16.0],
+      "el_range": [14.0, 20.0],
+      "dist_range": [28.0, 24.5],
+      "engine": "realtime"
+    },
+    {
+      "id": "b3_bg",
+      "type": "deep_exr",
+      "background_only": true,
+      "frames": 72,
+      "pt_spp": 8,
+      "jolt_template": "b3_gatehouse.jolt.tmpl",
+      "asset_deps": ["castle"],
+      "zoom_end": 1.14,
+      "max_pan_x": 0.005,
+      "center_xy": [0.0, 0.12],
+      "exposure": 1.35
+    },
+    {
+      "id": "b3",
+      "type": "effectcraft_screen",
+      "frames": 72,
+      "bg_beat": "b3_bg",
+      "ecproj": "torch_embers.ecproj",
+      "comp": "TorchEmbers",
+      "manimgx_overlay": {
+        "script": "hero_beacon_math.py",
+        "scene_class": "GateArchVector",
+        "params": {"label": "CATENARY ARCH  -  CACHED 24FPS HYBRID"}
+      }
+    }
+  ],
+  "audio": {
+    "events": [
+      {"t": 0.08, "freq": 82.41, "amp": 0.45},
+      {"t": 2.00, "freq": 110.0, "amp": 0.30},
+      {"t": 4.00, "freq": 146.83, "amp": 0.50},
+      {"t": 5.50, "freq": 164.81, "amp": 0.32},
+      {"t": 7.00, "freq": 110.0, "amp": 0.55},
+      {"t": 8.50, "freq": 220.0, "amp": 0.35}
+    ]
+  }
+}

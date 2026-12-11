@@ -1,0 +1,338 @@
+{
+  "species": "alpine_shrub",
+  "bones": [
+    {
+      "segment_id": 0,
+      "parent": null,
+      "order": 0,
+      "is_petiole": false,
+      "stiffness": {
+        "segment_id": 0,
+        "k_bend": 27726752.0,
+        "k_twist": 18022388.0,
+        "buckling_safety": 21.058788
+      },
+      "habel_c2": 0.6048443,
+      "habel_c4": 0.39515573,
+      "effective_reach_m": 2.0712202,
+      "subtree_mass_kg": 63.547276,
+      "preload_rot_vec": [
+        -1.5415952e-7,
+        7.0307703e-7,
+        -0.0
+      ],
+      "preload_angle_deg": 0.000041240324
+    },
+    {
+      "segment_id": 1,
+      "parent": 0,
+      "order": 1,
+      "is_petiole": false,
+      "stiffness": {
+        "segment_id": 1,
+        "k_bend": 152294.19,
+        "k_twist": 98991.22,
+        "buckling_safety": 13.760768
+      },
+      "habel_c2": 0.6602101,
+      "habel_c4": 0.33978993,
+      "effective_reach_m": 1.6564488,
+      "subtree_mass_kg": 8.117552,
+      "preload_rot_vec": [
+        0.000028438604,
+        -0.00028839623,
+        -1.0820036e-12
+      ],
+      "preload_angle_deg": 0.01660403
+    },
+    {
+      "segment_id": 2,
+      "parent": 1,
+      "order": 2,
+      "is_petiole": false,
+      "stiffness": {
+        "segment_id": 2,
+        "k_bend": 37968.45,
+        "k_twist": 24679.49,
+        "buckling_safety": 24.3514
+      },
+      "habel_c2": 0.5927605,
+      "habel_c4": 0.4072395,
+      "effective_reach_m": 0.7457417,
+      "subtree_mass_kg": 2.4490614,
+      "preload_rot_vec": [
+        0.000022170867,
+        -0.000224835,
+        8.497827e-13
+      ],
+      "preload_angle_deg": 0.012944577
+    },
+    {
+      "segment_id": 3,
+      "parent": 0,
+      "order": 1,
+      "is_petiole": false,
+      "stiffness": {
+        "segment_id": 3,
+        "k_bend": 172654.67,
+        "k_twist": 112225.53,
+        "buckling_safety": 16.265152
+      },
+      "habel_c2": 0.6602101,
+      "habel_c4": 0.33978993,
+      "effective_reach_m": 1.4014015,
+      "subtree_mass_kg": 7.13016,
+      "preload_rot_vec": [
+        0.00013296313,
+        -0.00015587317,
+        -0.0
+      ],
+      "preload_angle_deg": 0.011738735
+    },
+    {
+      "segment_id": 4,
+      "parent": 3,
+      "order": 2,
+      "is_petiole": false,
+      "stiffness": {
+        "segment_id": 4,
+        "k_bend": 47341.766,
+        "k_twist": 30772.146,
+        "buckling_safety": 30.363056
+      },
+      "habel_c2": 0.5927605,
+      "habel_c4": 0.4072395,
+      "effective_reach_m": 0.59809047,
+      "subtree_mass_kg": 2.082961,
+      "preload_rot_vec": [
+        0.000095400566,
+        -0.00011183842,
+        4.975138e-13
+      ],
+      "preload_angle_deg": 0.0084224995
+    },
+    {
+      "segment_id": 5,
+      "parent": 0,
+      "order": 1,
+      "is_petiole": false,
+      "stiffness": {
+        "segment_id": 5,
+        "k_bend": 138244.22,
+        "k_twist": 89858.74,
+        "buckling_safety": 12.864347
+      },
+      "habel_c2": 0.6602101,
+      "habel_c4": 0.33978993,
+      "effective_reach_m": 1.7718744,
+      "subtree_mass_kg": 8.709701,
+      "preload_rot_vec": [
+        0.0003527175,
+        0.00018010369,
+        -4.217838e-12
+      ],
+      "preload_angle_deg": 0.022691369
+    },
+    {
+      "segment_id": 6,
+      "parent": 5,
+      "order": 2,
+      "is_petiole": false,
+      "stiffness": {
+        "segment_id": 6,
+        "k_bend": 36838.754,
+        "k_twist": 23945.19,
+        "buckling_safety": 23.626858
+      },
+      "habel_c2": 0.5927605,
+      "habel_c4": 0.4072395,
+      "effective_reach_m": 0.76861066,
+      "subtree_mass_kg": 2.505765,
+      "preload_rot_vec": [
+        0.00024943007,
+        0.00012736337,
+        8.8691457e-13
+      ],
+      "preload_angle_deg": 0.016046582
+    },
+    {
+      "segment_id": 7,
+      "parent": 0,
+      "order": 1,
+      "is_petiole": false,
+      "stiffness": {
+        "segment_id": 7,
+        "k_bend": 184344.0,
+        "k_twist": 119823.59,
+        "buckling_safety": 16.399134
+      },
+      "habel_c2": 0.6602101,
+      "habel_c4": 0.33978993,
+      "effective_reach_m": 1.389952,
+      "subtree_mass_kg": 6.9333916,
+      "preload_rot_vec": [
+        0.000117603915,
+        0.00012798481,
+        1.7897836e-12
+      ],
+      "preload_angle_deg": 0.009958724
+    },
+    {
+      "segment_id": 8,
+      "parent": 7,
+      "order": 2,
+      "is_petiole": false,
+      "stiffness": {
+        "segment_id": 8,
+        "k_bend": 44409.633,
+        "k_twist": 28866.26,
+        "buckling_safety": 28.482508
+      },
+      "habel_c2": 0.5927605,
+      "habel_c4": 0.4072395,
+      "effective_reach_m": 0.6375792,
+      "subtree_mass_kg": 2.1808734,
+      "preload_rot_vec": [
+        0.00009915996,
+        0.00010791275,
+        -7.960049e-12
+      ],
+      "preload_angle_deg": 0.0083968835
+    },
+    {
+      "segment_id": 9,
+      "parent": 0,
+      "order": 1,
+      "is_petiole": false,
+      "stiffness": {
+        "segment_id": 9,
+        "k_bend": 148076.75,
+        "k_twist": 96249.88,
+        "buckling_safety": 13.430452
+      },
+      "habel_c2": 0.6602101,
+      "habel_c4": 0.33978993,
+      "effective_reach_m": 1.6971884,
+      "subtree_mass_kg": 8.304306,
+      "preload_rot_vec": [
+        -0.00005917927,
+        0.0003074252,
+        -0.0
+      ],
+      "preload_angle_deg": 0.017937554
+    },
+    {
+      "segment_id": 10,
+      "parent": 9,
+      "order": 2,
+      "is_petiole": false,
+      "stiffness": {
+        "segment_id": 10,
+        "k_bend": 37229.527,
+        "k_twist": 24199.191,
+        "buckling_safety": 23.877485
+      },
+      "habel_c2": 0.5927605,
+      "habel_c4": 0.4072395,
+      "effective_reach_m": 0.76054305,
+      "subtree_mass_kg": 2.4857614,
+      "preload_rot_vec": [
+        -0.000045428802,
+        0.0002359941,
+        -0.0
+      ],
+      "preload_angle_deg": 0.013769713
+    },
+    {
+      "segment_id": 11,
+      "parent": 0,
+      "order": 1,
+      "is_petiole": false,
+      "stiffness": {
+        "segment_id": 11,
+        "k_bend": 138565.64,
+        "k_twist": 90067.664,
+        "buckling_safety": 12.204842
+      },
+      "habel_c2": 0.6602101,
+      "habel_c4": 0.33978993,
+      "effective_reach_m": 1.8676201,
+      "subtree_mass_kg": 8.939409,
+      "preload_rot_vec": [
+        -0.0003643742,
+        0.00018442557,
+        -0.0
+      ],
+      "preload_angle_deg": 0.02339895
+    },
+    {
+      "segment_id": 12,
+      "parent": 11,
+      "order": 2,
+      "is_petiole": false,
+      "stiffness": {
+        "segment_id": 12,
+        "k_bend": 32670.121,
+        "k_twist": 21235.578,
+        "buckling_safety": 20.95327
+      },
+      "habel_c2": 0.5927605,
+      "habel_c4": 0.4072395,
+      "effective_reach_m": 0.8666836,
+      "subtree_mass_kg": 2.7489362,
+      "preload_rot_vec": [
+        -0.00029773003,
+        0.00015069408,
+        -0.0
+      ],
+      "preload_angle_deg": 0.019119274
+    },
+    {
+      "segment_id": 13,
+      "parent": 0,
+      "order": 1,
+      "is_petiole": false,
+      "stiffness": {
+        "segment_id": 13,
+        "k_bend": 151034.34,
+        "k_twist": 98172.32,
+        "buckling_safety": 13.517986
+      },
+      "habel_c2": 0.6602101,
+      "habel_c4": 0.33978993,
+      "effective_reach_m": 1.6861985,
+      "subtree_mass_kg": 8.216428,
+      "preload_rot_vec": [
+        -0.00028304817,
+        -0.00019360996,
+        3.23549e-12
+      ],
+      "preload_angle_deg": 0.01964845
+    },
+    {
+      "segment_id": 14,
+      "parent": 13,
+      "order": 2,
+      "is_petiole": false,
+      "stiffness": {
+        "segment_id": 14,
+        "k_bend": 36873.1,
+        "k_twist": 23967.516,
+        "buckling_safety": 23.648888
+      },
+      "habel_c2": 0.5927605,
+      "habel_c4": 0.4072395,
+      "effective_reach_m": 0.7678947,
+      "subtree_mass_kg": 2.5039897,
+      "preload_rot_vec": [
+        -0.00022573798,
+        -0.00015440879,
+        3.3341442e-12
+      ],
+      "preload_angle_deg": 0.01567013
+    }
+  ],
+  "total_mass_kg": 63.54727,
+  "min_buckling_safety": 12.204842,
+  "max_preload_angle_deg": 0.02339895
+}

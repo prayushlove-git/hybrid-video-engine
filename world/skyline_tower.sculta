@@ -1,0 +1,7 @@
+# High-Density Sci-Fi/Monolith Skyscraper Cluster
+_base = box(10.0, 10.0, 28.0, z0=0.0) | mat("tower_steel", color=(0.16, 0.20, 0.28), metallic=0.45, roughness=0.45)
+_mid = box(7.6, 7.6, 18.0, z0=28.0) | mat("tower_steel", color=(0.18, 0.22, 0.32), metallic=0.50, roughness=0.40)
+_crown = cone(r0=4.2, r1=0.2, h=12.0, segs=8, z0=46.0) | mat("gold_trim", color=(0.88, 0.68, 0.30), metallic=0.80, roughness=0.28)
+_win1 = box(10.2, 6.0, 1.4, at=(0.0, 0.0, 18.0)) | mat("win_glow", color=(1.0, 0.78, 0.42), emissive=(2.8, 1.7, 0.6), roughness=0.2)
+_win2 = box(7.8, 4.4, 1.2, at=(0.0, 0.0, 38.0)) | mat("win_glow", color=(0.35, 0.80, 1.0), emissive=(0.6, 1.9, 2.8), roughness=0.2)
+tower = _base | add(_mid) | add(_crown) | add(_win1) | add(_win2)

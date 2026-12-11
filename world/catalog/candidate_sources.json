@@ -1,0 +1,380 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2026-12-11T09:05:00+05:30",
+  "audit_mode": "STRICT_READ_ONLY_VERIFIED",
+  "hardware_profile": {
+    "machine": "Acer Aspire 5",
+    "ram_gb": 16,
+    "gpu": "NVIDIA GeForce RTX 2050",
+    "vram_total_mib": 4096,
+    "vram_free_gate_mib": 2600,
+    "active_render_budget_gb": 2.4,
+    "rustc": "1.100.0 (x86_64-pc-windows-msvc) at C:\\Users\\lite\\.cargo\\bin\\rustc.exe",
+    "node": "v24.22.3",
+    "three_local_version": "0.187.0"
+  },
+  "brain_census": {
+    "skill_roots": {
+      "config_skills": { "path": "C:\\Users\\lite\\.gemini\\config\\skills", "count": 17, "chars": 63721 },
+      "agents_skills": { "path": "C:\\Users\\lite\\.agents\\skills", "count": 3, "chars": 20903 },
+      "workspace_skills": { "path": "c:\\Users\\lite\\Downloads\\something new\\skills", "count": 4, "chars": 11842 },
+      "plugins": { "path": "C:\\Users\\lite\\.gemini\\config\\plugins", "count": 51, "chars": 466137 }
+    },
+    "total_skills": 75,
+    "total_skill_chars": 562603,
+    "unused_plugin_bloat": {
+      "structural_biology_skills": 16,
+      "duplicate_skills": ["game-scale-world-engine (config_skills + workspace_skills)"]
+    },
+    "global_rules_bytes": 7053,
+    "graphify_graphs": {
+      "ai_video_engine": { "path": "C:\\AI_Video_Engine\\graphify-out\\graph.json", "nodes": 13988, "edges": 31268, "communities": 781 },
+      "workspace_something_new": { "path": "c:\\Users\\lite\\Downloads\\something new\\graphify-out\\graph.json", "nodes": 9208, "edges": 16189, "communities": 359 },
+      "unindexed_blind_spots": [
+        "C:\\Users\\lite\\AppData\\Local\\manimgx\\",
+        "C:\\Users\\lite\\.gemini\\antigravity\\scratch\\ai-society-pixelfx\\",
+        "C:\\AI_Video_Engine\\tools\\rust_3d\\* (crate source trees)",
+        "C:\\Users\\lite\\AppData\\Local\\zword\\"
+      ]
+    },
+    "story_rag_db_live_rows": {
+      "path": "C:\\AI_Video_Engine\\work\\srgd_cache\\story_rag.db",
+      "bytes": 3661824,
+      "items": 820,
+      "media_assets": 672,
+      "media_locations": 1236,
+      "vector_index": 1457,
+      "media_qa_evidence": 5,
+      "verification_ledger": 6,
+      "artifact_lineage": 5,
+      "run_capsules": 0
+    }
+  },
+  "community_society_roles": [
+    {
+      "id": "planner_cortex",
+      "varna": "Brahman",
+      "channel": "Ida",
+      "responsibility": "Master Factory routing, Graphify lookup, brainstorming/specs, Agent Reach & Context7 research."
+    },
+    {
+      "id": "builder_actuator",
+      "varna": "Kshatriya",
+      "channel": "Pingala",
+      "responsibility": "Rust binary execution, modular HTML/GLSL shader authoring, single-GPU (--concurrency=1) NVENC rendering."
+    },
+    {
+      "id": "ledger_accountant",
+      "varna": "Vaishya-Gupta",
+      "channel": "Sushumna",
+      "responsibility": "4 GB VRAM RAHU guard, token budget enforcement, story_rag.db vault indexing, ffprobe + mirage_qa fail-closed verification."
+    },
+    {
+      "id": "hygiene_janitor",
+      "varna": "Shudra",
+      "channel": "Maintenance",
+      "responsibility": "SHA-256 deduplication, broken path healing (fix_engine_cli.py), temp frame cleanup, Graphify & Dual-Vault sync."
+    }
+  ],
+  "factories": [
+    {
+      "id": "F1_World_And_Game_Stage",
+      "purpose": "Persistent Space-to-Cloud-to-River-to-Cutaway-Interior 3D Explainer Game World",
+      "primary_machines": ["rootcause (to build)", "caulker.exe", "sculta.exe", "hullyeah.exe", "bonedry.exe", "tinyNeDO", "vph-pipe.exe", "Spark v2.4.0"],
+      "co_located_shelf": ["sky_clouds/", "rivers_sea/", "trees_bushes/", "pbr_materials/", "architecture_interiors/", "explainer_overlays/"]
+    },
+    {
+      "id": "F2_Simulation_And_Society_Arena",
+      "purpose": "2.5D/3D Multi-Agent Society, Crowd & Arcade Simulations (ai-society-pixelfx modular pattern)",
+      "primary_machines": ["modular JS 05_..90_main.js", "PixelFX (264 FX)", "Sprite-Stacking", "vph-pipe.exe"],
+      "co_located_shelf": ["actor_pools/", "fx_atlases/", "procedural_facades/", "arcade_audio_beds/"]
+    },
+    {
+      "id": "F3_Science_Math_And_Mechanisms",
+      "purpose": "STEM Math/Physics Diagrams, Molecular/CAD Cutaways & Vulkan Path-Traced Mechanisms",
+      "primary_machines": ["ManimGX v0.1.1 (FrameSink RGBA -> NVENC)", "clipen.exe", "sculta.exe", "jolteon.exe", "STAIR-3 (Lemo-Opuscar 99 styles)"],
+      "co_located_shelf": ["manimgx_equations/", "cad_assemblies/", "opuscar_styles/", "exr_aovs/"]
+    },
+    {
+      "id": "F4_Editorial_Docu_And_Motion",
+      "purpose": "Editorial Explainers, Kinetic Charts & Archival Documentary Plates",
+      "primary_machines": ["HyperFrames (GSAP)", "Remotion (Tier-1 fallback)", "reference_ingest.py", "media_vault.py"],
+      "co_located_shelf": ["archival_plates/", "gsap_timelines/", "captions_kinesin/", "palettes/"]
+    },
+    {
+      "id": "F5_NVENC_Post_Audio_QA",
+      "purpose": "Audio DSP Spine, 7-Slot TTS, SFX Mixing, VFX Compositing, NVENC Mastering & SEO",
+      "primary_machines": ["Librosa 0.11.0", "model_router.py (v1beta)", "sfx-vault", "effectcraft-cli.exe", "FFmpeg h264_nvenc", "mirage_qa.exe", "seo_hub.py"],
+      "co_located_shelf": ["cc0_foley/", "tts_cache/", "cinema_shader_pack.js", "qa_receipts/", "seo_packs/"]
+    }
+  ],
+  "verified_local_assets_and_machines": [
+    {
+      "name": "Three.js r187 Local JSM Addons (Sky w/ Clouds, Water, Water2, KTX2Loader, MeshoptDecoder)",
+      "path": "C:\\AI_Video_Engine\\remotion_studio\\node_modules\\three\\examples\\jsm\\",
+      "factory": "F1_World_And_Game_Stage",
+      "status": "VERIFIED",
+      "license": "MIT",
+      "notes": "Exact version 0.187.0 already on disk; Sky.js includes rayleigh, mie, cloudCoverage, cloudDensity, cloudElevation; zero new npm install needed."
+    },
+    {
+      "name": "ai-society-pixelfx Modular Post & Atmospheric Fog Shaders (08_look.js, 80_post.js)",
+      "path": "C:\\Users\\lite\\.gemini\\antigravity\\scratch\\ai-society-pixelfx\\src\\common\\",
+      "factory": "F2_Simulation_And_Society_Arena",
+      "status": "VERIFIED",
+      "license": "Local project",
+      "notes": "93-line HalfFloat HDR bloom + sunbeam + luminance edge-ink outline + exponential height-fog ShaderChunk override; zero npm deps."
+    },
+    {
+      "name": "Hd2dPixelTextures.ts Procedural Surface Generators",
+      "path": "C:\\AI_Video_Engine\\remotion_studio\\src\\halal_truth_60s\\shared\\Hd2dPixelTextures.ts",
+      "factory": "F1_World_And_Game_Stage",
+      "status": "VERIFIED",
+      "license": "Local project",
+      "notes": "Worley cobbles, nailed wood planks, stratified cliff rock, plaster, shingles with deterministic mulberry PRNG and 24 px/m world UVs."
+    },
+    {
+      "name": "vph-pipe.exe (Pure-Rust Chrome ANGLE -> FFmpeg NVENC)",
+      "path": "C:\\AI_Video_Engine\\tools\\rust_3d\\bin\\vph-pipe.exe",
+      "factory": "F1_World_And_Game_Stage",
+      "status": "PARTIAL",
+      "license": "Local Rust",
+      "notes": "2.53 MB verified working, but main.rs:928,1035 hardcodes lossless PNG capture (3.18 FPS); pass3 proved JPEG-95 pipe runs 43.36 FPS (13.64x faster, 42.62 dB PSNR)."
+    },
+    {
+      "name": "ManimGX v0.1.1 + Raw RGBA FrameSink -> NVENC Handoff",
+      "path": "c:\\Users\\lite\\Downloads\\something new\\experiments\\pass1_manimgx_rgba_handoff\\pipe_manimgx_rgba.py",
+      "factory": "F3_Science_Math_And_Mechanisms",
+      "status": "VERIFIED",
+      "license": "Local",
+      "notes": "48 frames 1080p24 RGBA piped directly to h264_nvenc in 4.297s, bypassing film.py CPU x264."
+    },
+    {
+      "name": "Wrong Nebula Installed Rust Binaries (sculta, caulker, hullyeah, bonedry, jolteon, clipen)",
+      "path": "C:\\AI_Video_Engine\\tools\\rust_3d\\bin\\",
+      "factory": "F1_World_And_Game_Stage",
+      "status": "VERIFIED",
+      "license": "MIT / GPL-3.0 (sculta CLI)",
+      "notes": "Benchmarked: sculta castle 0.071s, caulker courtyard 0.097s, bonedry rig 0.139s, jolteon Vulkan RTX 2050 1080p 8spp pt+fog 0.721s GPU (2.52s wall)."
+    },
+    {
+      "name": "MarianaSkyToSeaEnvironment.tsx",
+      "path": "C:\\AI_Video_Engine\\remotion_studio\\src\\components\\mariana\\MarianaSkyToSeaEnvironment.tsx",
+      "factory": "F4_Editorial_Docu_And_Motion",
+      "status": "PARTIAL",
+      "license": "Local",
+      "notes": "Confirmed 2D React/CSS radial-gradient layer for Remotion, NOT a 3D WebGL shader; do not route into F1 3D WebGL."
+    }
+  ],
+  "external_github_repos": [
+    {
+      "repo": "wrong-nebula/rootcause",
+      "url": "https://github.com/wrong-nebula/rootcause",
+      "factory": "F1_World_And_Game_Stage",
+      "role": "Eroded mountains, hydrology rivers, 126 botanical tree/bush species + 64-view parallax impostors, Hillaire sky + 3-layer clouds, 15 CC0 PBR biomes",
+      "license": "MIT",
+      "language": "Rust",
+      "stars": 1,
+      "pushed_at": "2026-12-10T17:57:30Z",
+      "status": "PARTIAL",
+      "integration_mode": "Local pure-Rust CLI build (2.2 MB) -> unlocks already-wired wrong-planner MCP 'rootcause' engine; zero runtime npm bloat.",
+      "caveat": "Not yet cloned/built locally; no prebuilt GitHub release asset; must verify local MSVC/cargo link in Phase 2."
+    },
+    {
+      "repo": "wrong-nebula/opencastle",
+      "url": "https://github.com/wrong-nebula/opencastle",
+      "factory": "F1_World_And_Game_Stage",
+      "role": "Seed-driven walled towns, 58 procedural castle/building kits, and furnished cutaway keep interiors",
+      "license": "MIT",
+      "language": "JavaScript",
+      "stars": 31,
+      "pushed_at": "2026-11-23T07:14:13Z",
+      "status": "PARTIAL",
+      "integration_mode": "Offline/local Node v24 mesh builder -> export cutaway castle/town .glb kits into F1 rooms_kits/ shelf; strip viewer bloat.",
+      "caveat": "Not yet cloned locally; export pipeline to standalone .glb needs Phase 2 smoke verification."
+    },
+    {
+      "repo": "wrong-nebula/hypbr",
+      "url": "https://github.com/wrong-nebula/hypbr",
+      "factory": "F1_World_And_Game_Stage",
+      "role": "500-material Agent PBR Atlas (hypbr.vercel.app/llms.txt) + seamless procedural PBR map generator",
+      "license": "MIT",
+      "language": "Python",
+      "stars": 151,
+      "pushed_at": "2026-11-25T08:07:08Z",
+      "status": "VERIFIED",
+      "integration_mode": "Fetch/bake calibrated seamless 512px/1K PBR tiles directly into F1 pbr_materials/ shelf (eliminates plastic untextured terrain/walls)."
+    },
+    {
+      "repo": "wrong-nebula/Fast-SDF-AO",
+      "url": "https://github.com/wrong-nebula/Fast-SDF-AO",
+      "factory": "F1_World_And_Game_Stage",
+      "role": "Drop-in 4-tap SDF Ambient Occlusion on any Three.js WebGL2 material (zero extra passes) + WebGPU GI option",
+      "license": "MIT",
+      "language": "HTML",
+      "stars": 102,
+      "pushed_at": "2026-12-03T18:33:22Z",
+      "status": "PARTIAL",
+      "integration_mode": "Distill 4-tap WebGL2 SDF AO GLSL chunk + bake-sdf CLI into F1 architecture_interiors/ so room interiors have real contact shadows with 0 extra passes.",
+      "caveat": "Full multi-bounce compute GI requires WebGPU; use its WebGL2 4-tap SDF AO mode for vph-pipe WebGL2 compatibility."
+    },
+    {
+      "repo": "wrong-nebula/loverocks",
+      "url": "https://github.com/wrong-nebula/loverocks",
+      "factory": "F1_World_And_Game_Stage",
+      "role": "Rust/WASM SDF studio generating 13 geological rock/cliff types with fractures and surface masks",
+      "license": "MIT",
+      "language": "JavaScript",
+      "stars": 50,
+      "pushed_at": "2026-11-18T15:22:46Z",
+      "status": "PARTIAL",
+      "integration_mode": "Use Chrome live studio (love-rocks.vercel.app) or local CLI/MCP to bake rock/boulder .glb kits into F1 pbr_materials/."
+    },
+    {
+      "repo": "leoawen/volumetric_cloud_atmosphere_scattering",
+      "url": "https://github.com/leoawen/volumetric_cloud_atmosphere_scattering",
+      "factory": "F1_World_And_Game_Stage",
+      "role": "Pure HTML + Three.js GLSL 3.0 planetary volumetric cloud raymarching & Rayleigh/Mie scattering atmosphere",
+      "license": "MIT",
+      "language": "HTML",
+      "stars": 19,
+      "pushed_at": "2026-01-30T22:01:11Z",
+      "status": "PARTIAL",
+      "integration_mode": "Zero-npm GLSL 3.0 reference: distill its 3-pass bake -> solid world -> volumetric cloud raymarch shader into F1 sky_clouds/ adapted for r187 reversedDepthBuffer."
+    },
+    {
+      "repo": "VictorZakharov/beautiful-water",
+      "url": "https://github.com/VictorZakharov/beautiful-water",
+      "factory": "F1_World_And_Game_Stage",
+      "role": "Procedural Three.js directional wave ocean/shallow water with reflections, shore foam, and caustics",
+      "license": "MIT",
+      "language": "JavaScript",
+      "stars": 18,
+      "pushed_at": "2026-08-23T19:31:09Z",
+      "status": "PARTIAL",
+      "integration_mode": "Combine with local Three.js r187 Water.js/Water2.js to distill a standalone GLSL ocean + spline-river shader in F1 rivers_sea/."
+    },
+    {
+      "repo": "dgreenheck/ez-tree",
+      "url": "https://github.com/dgreenheck/ez-tree",
+      "factory": "F1_World_And_Game_Stage",
+      "role": "Procedural Three.js tree & bush generator with LODs and live Chrome app (eztree.dev)",
+      "license": "MIT",
+      "language": "JavaScript",
+      "stars": 1826,
+      "pushed_at": "2026-07-16T19:53:01Z",
+      "status": "VERIFIED",
+      "integration_mode": "Interactive Chrome generator (https://www.eztree.dev/, HTTP 200) -> 1-click export custom trees/bushes to .glb -> hullyeah LOD -> F1 trees_bushes/."
+    },
+    {
+      "repo": "koerye/foliage-mass-prototype",
+      "url": "https://github.com/koerye/foliage-mass-prototype",
+      "factory": "F1_World_And_Game_Stage",
+      "role": "Browser SpeedTree-style WebGL2 Vegetation & Rock Studio with LOD and GLB export",
+      "license": "NOASSERTION",
+      "language": "TypeScript",
+      "stars": 147,
+      "pushed_at": "2026-12-08T10:12:39Z",
+      "status": "PARTIAL",
+      "integration_mode": "Reference / Chrome sandbox only (https://koerye.github.io/foliage-mass-prototype/); license is NOASSERTION so do NOT vendor source code."
+    },
+    {
+      "repo": "Linketic/CityGaussian",
+      "url": "https://github.com/Linketic/CityGaussian",
+      "factory": "F1_World_And_Game_Stage",
+      "role": "CityGaussianV2 research architecture for block-partitioned LOD large-scale 3D Gaussian Splatting",
+      "license": "NOASSERTION",
+      "language": "Jupyter Notebook",
+      "stars": 1296,
+      "pushed_at": "2026-08-16T13:02:11Z",
+      "status": "PARTIAL",
+      "integration_mode": "Architecture reference only (multi-GPU PyTorch training exceeds 4 GB VRAM); apply its block-LOD streaming rule to locally vendored @sparkjsdev/spark v2.4.0 loading .spz / SOG v2 rooms."
+    },
+    {
+      "repo": "wrong-nebula/radiant",
+      "url": "https://github.com/wrong-nebula/radiant",
+      "factory": "F1_World_And_Game_Stage",
+      "role": "Real-time multi-bounce Global Illumination for Three.js 0.187.0 WebGPU + TSL",
+      "license": "None",
+      "language": "TypeScript",
+      "stars": 28,
+      "pushed_at": "2026-11-29T08:53:05Z",
+      "status": "BROKEN",
+      "integration_mode": "Deferred: requires WebGPURenderer + TSL (incompatible with current WebGL2 Spark/vph-pipe path) and has no declared OSI license."
+    },
+    {
+      "repo": "wrong-nebula/fastlibjpeg",
+      "url": "https://github.com/wrong-nebula/fastlibjpeg",
+      "factory": "F5_NVENC_Post_Audio_QA",
+      "role": "SIMD C11 JPEG encoder (up to 10.47x MT) for ultra-fast frame piping",
+      "license": "MIT",
+      "language": "C",
+      "stars": 17,
+      "pushed_at": "2026-12-08T17:12:10Z",
+      "status": "PARTIAL",
+      "integration_mode": "Optional speedup reference; for vph-pipe.exe, Chrome CDP natively supports format:'jpeg' (already proven 13.64x faster in pass3 without needing C11 FFI)."
+    }
+  ],
+  "chrome_websites_and_cc0_apis": [
+    {
+      "name": "Poly Haven REST API & Models/Textures/HDRIs",
+      "url": "https://polyhaven.com/models",
+      "api": "https://api.polyhaven.com/categories/models",
+      "license": "CC0",
+      "http_status": 200,
+      "status": "VERIFIED",
+      "live_counts": { "nature_models": 110, "furniture_models": 85, "terrain_textures": 131, "rock_textures": 125, "wood_textures": 138, "brick_textures": 109 },
+      "usage": "Zero-login JSON API + Chrome browser picker for photorealistic Blender-authored CC0 .glb trees/bushes/rocks/furniture & 1K PBR maps."
+    },
+    {
+      "name": "ambientCG Public API v2",
+      "url": "https://ambientcg.com/",
+      "api": "https://ambientcg.com/api/v2/full_json?type=Material&limit=3",
+      "license": "CC0",
+      "http_status": 200,
+      "status": "VERIFIED",
+      "live_counts": { "total_pbr_materials": 2062 },
+      "usage": "Zero-login JSON API for 2,062 scanned CC0 ground, stone, bark, riverbed, roof, and interior PBR textures (cap at 1K -> KTX2)."
+    },
+    {
+      "name": "EZ-Tree Interactive Chrome Generator",
+      "url": "https://www.eztree.dev/",
+      "license": "MIT",
+      "http_status": 200,
+      "status": "VERIFIED",
+      "usage": "Open in Chrome -> tweak species/bark/leaves/bushes -> 1-click export .glb into Factory 1 trees_bushes/."
+    },
+    {
+      "name": "Quaternius CC0 Game Packs",
+      "url": "https://quaternius.com/",
+      "license": "CC0",
+      "http_status": 200,
+      "status": "VERIFIED",
+      "usage": "Pre-rigged animated CC0 characters, animals, bushes, medieval & sci-fi .glb packs for AC Unity 40-slot crowd pool & props."
+    },
+    {
+      "name": "Kenney.nl CC0 3D Modular Kits",
+      "url": "https://kenney.nl/assets/category:3D",
+      "license": "CC0",
+      "http_status": 200,
+      "status": "VERIFIED",
+      "usage": "Modular CC0 castle, city, nature, and interior furniture .glb kits for rapid world district blocking."
+    },
+    {
+      "name": "SuperSplat Browser 3DGS Editor",
+      "url": "https://superspl.at/editor",
+      "license": "MIT (tool)",
+      "http_status": 200,
+      "status": "VERIFIED",
+      "usage": "Open in Chrome to crop, clean, and compress real 3D Gaussian Splat rooms to .spz / SOG v2 for local Spark v2.4.0."
+    },
+    {
+      "name": "pmndrs glTF Viewer & Optimizer",
+      "url": "https://gltf.pmnd.rs/",
+      "license": "MIT (tool)",
+      "http_status": 200,
+      "status": "VERIFIED",
+      "usage": "Drop any .glb in Chrome to inspect draw calls, triangle budgets, textures, and animations before adding to Factory 1."
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+units("m")
+seed(42)
+target("three_js")
+alpine = uplift_ridge(size=96, cell_m=6.0, peak_m=185.0, azimuth=28.0, seed=42) | erode_analytical(time_myr=0.85, stages=16) | stamp_pad(x=0.0, y=0.0, width_m=32.0, length_m=26.0, yaw_deg=0.0)
+water = water_network(terrain="alpine", river_thresh=0.035, lake_height_m=4.5, waterfall_deg=24.0)
+boulder = rock(preset="granite", size_m=4.2, joints=3, moss=0.48, burial=0.22, res=32, seed=42)

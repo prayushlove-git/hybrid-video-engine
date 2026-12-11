@@ -1,0 +1,215 @@
+{
+  "schema_version": "1.0.0",
+  "factory_id": "F1_World_And_Game_Stage",
+  "foliage_species": [
+    {
+      "id": "scots_pine",
+      "category": "tree",
+      "engine": "rootcause_v0.1.0",
+      "license": "MIT",
+      "path": "factories/F1_World_And_Game_Stage/parts/trees_bushes/scots_pine/scots_pine.glb",
+      "quad_preview": "factories/F1_World_And_Game_Stage/parts/trees_bushes/scots_pine/scots_pine_quad.png",
+      "bytes": 2016784,
+      "sha256": "d2e875bc31d7069d619eb701755b90ee40257ebc6ee9c3959cf69a4f63c42567"
+    },
+    {
+      "id": "live_oak",
+      "category": "tree",
+      "engine": "rootcause_v0.1.0",
+      "license": "MIT",
+      "path": "factories/F1_World_And_Game_Stage/parts/trees_bushes/live_oak/live_oak.glb",
+      "quad_preview": "factories/F1_World_And_Game_Stage/parts/trees_bushes/live_oak/live_oak_quad.png",
+      "bytes": 31934816,
+      "sha256": "360be20fdf0bb5f4cba00362b25f8790125e191d71ff3c33d2bfe67f3f0cfd69"
+    },
+    {
+      "id": "silver_birch",
+      "category": "tree",
+      "engine": "rootcause_v0.1.0",
+      "license": "MIT",
+      "path": "factories/F1_World_And_Game_Stage/parts/trees_bushes/silver_birch/silver_birch.glb",
+      "quad_preview": "factories/F1_World_And_Game_Stage/parts/trees_bushes/silver_birch/silver_birch_quad.png",
+      "bytes": 295148,
+      "sha256": "b2093b7419113158b6e52991bdfebfd9b33ebaa51e89ab287b8b64eb36412e65"
+    },
+    {
+      "id": "weeping_willow",
+      "category": "tree",
+      "engine": "rootcause_v0.1.0",
+      "license": "MIT",
+      "path": "factories/F1_World_And_Game_Stage/parts/trees_bushes/weeping_willow/weeping_willow.glb",
+      "quad_preview": "factories/F1_World_And_Game_Stage/parts/trees_bushes/weeping_willow/weeping_willow_quad.png",
+      "bytes": 430532,
+      "sha256": "c7671667ea8f0318b1e93c1fbc7227d567005934b80ca125b81a557f6c4c9a40"
+    },
+    {
+      "id": "alpine_shrub",
+      "category": "bush",
+      "engine": "rootcause_v0.1.0",
+      "license": "MIT",
+      "path": "factories/F1_World_And_Game_Stage/parts/trees_bushes/alpine_shrub/alpine_shrub.glb",
+      "quad_preview": "factories/F1_World_And_Game_Stage/parts/trees_bushes/alpine_shrub/alpine_shrub_quad.png",
+      "bytes": 285820,
+      "sha256": "ff06bd89fc5553f521f2b04abad2760e1a9047b4ad32137d3a345f0d07870c57"
+    },
+    {
+      "id": "fern",
+      "category": "understory_bush",
+      "engine": "rootcause_v0.1.0",
+      "license": "MIT",
+      "path": "factories/F1_World_And_Game_Stage/parts/trees_bushes/fern/fern.glb",
+      "quad_preview": "factories/F1_World_And_Game_Stage/parts/trees_bushes/fern/fern_quad.png",
+      "bytes": 362548,
+      "sha256": "0f990c5df3a727cacc48c72428b2ed44073ac460e810f513e88006b05b553c33"
+    },
+    {
+      "id": "tussock_grass",
+      "category": "groundcover_bush",
+      "engine": "rootcause_v0.1.0",
+      "license": "MIT",
+      "path": "factories/F1_World_And_Game_Stage/parts/trees_bushes/tussock_grass/tussock_grass.glb",
+      "quad_preview": "factories/F1_World_And_Game_Stage/parts/trees_bushes/tussock_grass/tussock_grass_quad.png",
+      "bytes": 337424,
+      "sha256": "bd3d0d4dac452a5069a0b11ce45e077469aed954ba115f18d1f6a6c9fbc46ec6"
+    }
+  ],
+  "terrain_and_hydrology": [
+    {
+      "id": "alpine",
+      "engine": "rootcause_pipe",
+      "license": "MIT",
+      "path": "factories/F1_World_And_Game_Stage/parts/rivers_sea/eroded_river_valley/alpine.glb",
+      "bytes": 1301652,
+      "sha256": "5c09face2e28d67bdc6f098bc40a4e7e9b976e7afa4c251b9b2a3dca91ba9db0"
+    },
+    {
+      "id": "boulder",
+      "engine": "rootcause_pipe",
+      "license": "MIT",
+      "path": "factories/F1_World_And_Game_Stage/parts/rivers_sea/eroded_river_valley/boulder.glb",
+      "bytes": 811784,
+      "sha256": "4de55b04f7e100b355794ae2f536f9efb05f1d56a7beb224cf3c312ce4e63752"
+    },
+    {
+      "id": "eroded_river_valley",
+      "engine": "rootcause_pipe",
+      "license": "MIT",
+      "path": "factories/F1_World_And_Game_Stage/parts/rivers_sea/eroded_river_valley/eroded_river_valley.glb",
+      "bytes": 1301652,
+      "sha256": "5c09face2e28d67bdc6f098bc40a4e7e9b976e7afa4c251b9b2a3dca91ba9db0"
+    },
+    {
+      "id": "water",
+      "engine": "rootcause_pipe",
+      "license": "MIT",
+      "path": "factories/F1_World_And_Game_Stage/parts/rivers_sea/eroded_river_valley/water.glb",
+      "bytes": 681200,
+      "sha256": "5c6f81de2a0c8a2f017b947684cc73452bac71862fd6ef1046d4c45ae3258605"
+    }
+  ],
+  "pbr_materials": [
+    {
+      "id": "grass004",
+      "source": "https://ambientcg.com/view?id=Grass004",
+      "license": "CC0-1.0",
+      "maps": [
+        "factories/F1_World_And_Game_Stage/parts/pbr_materials/grass004/Grass004_1K-JPG_AmbientOcclusion.jpg",
+        "factories/F1_World_And_Game_Stage/parts/pbr_materials/grass004/Grass004_1K-JPG_Color.jpg",
+        "factories/F1_World_And_Game_Stage/parts/pbr_materials/grass004/Grass004_1K-JPG_NormalGL.jpg",
+        "factories/F1_World_And_Game_Stage/parts/pbr_materials/grass004/Grass004_1K-JPG_Roughness.jpg"
+      ],
+      "sha256_color": "9e1c60da44b34a9738b1256ba827541f097dc583521b1d281e61b5f4b4217bc5"
+    },
+    {
+      "id": "rock030",
+      "source": "https://ambientcg.com/view?id=Rock030",
+      "license": "CC0-1.0",
+      "maps": [
+        "factories/F1_World_And_Game_Stage/parts/pbr_materials/rock030/Rock030_1K-JPG_AmbientOcclusion.jpg",
+        "factories/F1_World_And_Game_Stage/parts/pbr_materials/rock030/Rock030_1K-JPG_Color.jpg",
+        "factories/F1_World_And_Game_Stage/parts/pbr_materials/rock030/Rock030_1K-JPG_NormalGL.jpg",
+        "factories/F1_World_And_Game_Stage/parts/pbr_materials/rock030/Rock030_1K-JPG_Roughness.jpg"
+      ],
+      "sha256_color": "1dca8a336518ce0adca4b5cbe2ab30819c8769388f1c15278082a99f022c615a"
+    },
+    {
+      "id": "pavingstones138",
+      "source": "https://ambientcg.com/view?id=PavingStones138",
+      "license": "CC0-1.0",
+      "maps": [
+        "factories/F1_World_And_Game_Stage/parts/pbr_materials/pavingstones138/PavingStones138_1K-JPG_AmbientOcclusion.jpg",
+        "factories/F1_World_And_Game_Stage/parts/pbr_materials/pavingstones138/PavingStones138_1K-JPG_Color.jpg",
+        "factories/F1_World_And_Game_Stage/parts/pbr_materials/pavingstones138/PavingStones138_1K-JPG_NormalGL.jpg",
+        "factories/F1_World_And_Game_Stage/parts/pbr_materials/pavingstones138/PavingStones138_1K-JPG_Roughness.jpg"
+      ],
+      "sha256_color": "2e8d43ba6320f22502a59ea35fcddb1eacd480b95c8926ae3f26bca199e5a26b"
+    },
+    {
+      "id": "woodfloor051",
+      "source": "https://ambientcg.com/view?id=WoodFloor051",
+      "license": "CC0-1.0",
+      "maps": [
+        "factories/F1_World_And_Game_Stage/parts/pbr_materials/woodfloor051/WoodFloor051_1K-JPG_AmbientOcclusion.jpg",
+        "factories/F1_World_And_Game_Stage/parts/pbr_materials/woodfloor051/WoodFloor051_1K-JPG_Color.jpg",
+        "factories/F1_World_And_Game_Stage/parts/pbr_materials/woodfloor051/WoodFloor051_1K-JPG_NormalGL.jpg",
+        "factories/F1_World_And_Game_Stage/parts/pbr_materials/woodfloor051/WoodFloor051_1K-JPG_Roughness.jpg"
+      ],
+      "sha256_color": "ffbe4de8765619f278c5f819cd751e003808fa671eb99603abdf82b94ca85e9a"
+    }
+  ],
+  "architecture_kits": [
+    {
+      "id": "caulker_sealed_explainer_hall",
+      "category": "sealed_interior_rooms",
+      "engine": "caulker_0.2.0",
+      "license": "MIT",
+      "path": "factories/F1_World_And_Game_Stage/parts/architecture_interiors/caulker_sealed_explainer_hall.glb",
+      "preview": "factories/F1_World_And_Game_Stage/parts/architecture_interiors/caulker_sealed_explainer_hall_4view.png",
+      "bytes": 42332,
+      "sha256": "d318d285afc142ac809ae114006252e060039f0019050301269192188a7c9639"
+    },
+    {
+      "id": "cutaway_castle_keep_furnished",
+      "category": "cutaway_furnished_keep",
+      "engine": "sculta_0.4.6+hullyeah_0.4.0",
+      "license": "MIT_asset",
+      "path": "factories/F1_World_And_Game_Stage/parts/architecture_interiors/cutaway_castle_keep_furnished.glb",
+      "preview": "factories/F1_World_And_Game_Stage/parts/architecture_interiors/cutaway_castle_keep_quad.png",
+      "bytes": 29488,
+      "sha256": "0981ec9c7f33fc37de662ea959b75ba9fc6251325c695ba6c59e028011a90606"
+    },
+    {
+      "id": "opencastle_keep_interior",
+      "category": "opencastle_interior_kit",
+      "engine": "opencastle_58kits (total=58)",
+      "license": "MIT",
+      "path": "factories/F1_World_And_Game_Stage/parts/architecture_interiors/opencastle_kits/opencastle_keep_interior.glb",
+      "bytes": 1985952,
+      "sha256": "06439e3a43d712b7b6e7f852eea16c84d80b68eeac5454536e90e0b0c1f593c2"
+    },
+    {
+      "id": "opencastle_gatehouse_interior",
+      "category": "opencastle_interior_kit",
+      "engine": "opencastle_58kits (total=58)",
+      "license": "MIT",
+      "path": "factories/F1_World_And_Game_Stage/parts/architecture_interiors/opencastle_kits/opencastle_gatehouse_interior.glb",
+      "bytes": 1673792,
+      "sha256": "f4614a0358d47622012f6aa35b9af27986f635262bb7e98363539c07c802c7ec"
+    },
+    {
+      "id": "opencastle_hall_interior",
+      "category": "opencastle_interior_kit",
+      "engine": "opencastle_58kits (total=58)",
+      "license": "MIT",
+      "path": "factories/F1_World_And_Game_Stage/parts/architecture_interiors/opencastle_kits/opencastle_hall_interior.glb",
+      "bytes": 1176708,
+      "sha256": "9330c710e2fdf89afaf55b0e31cb7b5958cd0be08bb3f276501bd374ba09bcca"
+    }
+  ],
+  "shaders": [
+    "factories/F1_World_And_Game_Stage/parts/sky_clouds/planet_sky_clouds.glsl.js",
+    "factories/F1_World_And_Game_Stage/parts/rivers_sea/spline_river_water.glsl.js",
+    "factories/F1_World_And_Game_Stage/parts/pbr_materials/fast_sdf_ao_and_triplanar.glsl.js",
+    "factories/F1_World_And_Game_Stage/parts/explainer_overlays/world_explainer_visualizers.js"
+  ]
+}

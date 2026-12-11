@@ -1,0 +1,15 @@
+# Obsidian Citadel Viaduct Gargoyle Sentinel (Z-up meters; watertight strict)
+# Designed to slice crisply from z=0.0..3.6m into a 24-layer Sprite-Stack sheet
+
+_pedestal = box(1.8, 1.8, 0.5, z0=0.0) | mat("basalt", color=(0.18, 0.19, 0.24))
+_torso = cone(0.68, 0.42, 1.5, segs=12, z0=0.5) | mat("stone", color=(0.28, 0.30, 0.36))
+_shoulders = box(1.45, 0.72, 0.48, z0=1.7) | mat("stone", color=(0.30, 0.32, 0.39))
+_head = sphere(0.36, at=(0.0, -0.15, 2.45)) | mat("stone", color=(0.34, 0.36, 0.44))
+_horn_l = cone(0.11, 0.02, 0.65, segs=8) | rot(22, -26, 0) | move(-0.24, -0.08, 2.70) | mat("gold", color=(0.94, 0.72, 0.25))
+_horn_r = cone(0.11, 0.02, 0.65, segs=8) | rot(22,  26, 0) | move( 0.24, -0.08, 2.70) | mat("gold", color=(0.94, 0.72, 0.25))
+
+_wing_l = box(1.55, 0.18, 1.35) | rot(18, -28, -16) | move(-1.12, 0.32, 2.15) | mat("slate", color=(0.22, 0.27, 0.38))
+_wing_r = box(1.55, 0.18, 1.35) | rot(18,  28,  16) | move( 1.12, 0.32, 2.15) | mat("slate", color=(0.22, 0.27, 0.38))
+_crown_gem = sphere(0.16, at=(0.0, -0.45, 2.48)) | mat("amber", color=(1.0, 0.76, 0.28))
+
+gargoyle = _pedestal | add(_torso) | add(_shoulders) | add(_head) | add(_horn_l) | add(_horn_r) | add(_wing_l) | add(_wing_r) | add(_crown_gem)

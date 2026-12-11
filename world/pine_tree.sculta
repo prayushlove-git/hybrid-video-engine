@@ -1,0 +1,5 @@
+# Stylized Multi-Tier Cedar/Pine Biome Prefab for Instanced Earth Forests
+trunk = cyl(r=0.34, h=2.8, segs=12, z0=0.0) | mat("bark", color=(0.24, 0.16, 0.11), metallic=0.0, roughness=0.92)
+cone1 = cone(r0=2.1, r1=0.15, h=3.0, segs=14, z0=2.1) | mat("foliage_dark", color=(0.07, 0.26, 0.12), metallic=0.0, roughness=0.82)
+cone2 = cone(r0=1.65, r1=0.12, h=2.6, segs=14, z0=4.0) | mat("foliage_mid", color=(0.09, 0.33, 0.15), metallic=0.0, roughness=0.80)
+cone3 = cone(r0=1.1, r1=0.0, h=2.2, segs=14, z0=5.7) | mat("foliage_tip", color=(0.13, 0.40, 0.18), metallic=0.0, roughness=0.78)

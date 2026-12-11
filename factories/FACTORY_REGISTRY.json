@@ -1,0 +1,121 @@
+{
+  "schema_version": "1.1.0",
+  "title": "Hybrid Video Engine: Agent Brain -> 4-Role Society -> 5 Co-Located Video Manufacturing Factories",
+  "brain_lookup_order": [
+    {
+      "step": 1,
+      "name": "Master Factory Router",
+      "action": "Classify request into Primary Factory (F1..F5) + Finishing Factory (F5) via factories/brain_router.py in <50ms without loading unrelated skills."
+    },
+    {
+      "step": 2,
+      "name": "Scoped Graphify Community & Zword Binary X-Ray",
+      "action": "Query Graphify (query_graph) scoped only to the selected Factory's community/files and verify compiled binary capabilities via Zword."
+    },
+    {
+      "step": 3,
+      "name": "Co-Located Factory Parts Shelf & story_rag.db (FTS5)",
+      "action": "Reuse procedural Rust recipes (.sculta/.caulk/.bd/.rcp), GLSL shaders, and CC0 foley inside factories/<FactoryID>/parts/ and {ENGINE_ROOT}/vault/story_rag.db."
+    },
+    {
+      "step": 4,
+      "name": "External Recon (Cache Miss Only)",
+      "action": "Only when a required part is missing from the Factory shelf, search Agent Reach / Context7 / verified CC0 APIs, distill into pure Rust + modular HTML/GLSL, condition with hullyeah, and register permanently on the shelf."
+    }
+  ],
+  "community_roles": [
+    {
+      "id": "planner_cortex",
+      "varna": "Brahman",
+      "nadi_channel": "Ida",
+      "duties": "Factory routing, Graphify lookup, specs/plans, Agent Reach & Context7 research."
+    },
+    {
+      "id": "builder_actuator",
+      "varna": "Kshatriya",
+      "nadi_channel": "Pingala",
+      "duties": "Pure-Rust asset/world generation, modular HTML/GLSL shader authoring, single-GPU (--concurrency=1) NVENC/libx264 rendering."
+    },
+    {
+      "id": "ledger_accountant",
+      "varna": "Vaishya-Gupta",
+      "nadi_channel": "Sushumna",
+      "duties": "4 GB VRAM guard (<2.4 GB active), token budget tracking, story_rag.db indexing, ffprobe + stills + self_check fail-closed verification."
+    },
+    {
+      "id": "hygiene_janitor",
+      "varna": "Shudra",
+      "nadi_channel": "Maintenance",
+      "duties": "SHA-256 deduplication, path portability verification, temp frame purge, Graphify & Vault sync."
+    }
+  ],
+  "factories": [
+    {
+      "id": "F1_World_And_Game_Stage",
+      "dir": "factories/F1_World_And_Game_Stage",
+      "skill": "skills/game-scale-world-engine/SKILL.md",
+      "keywords": ["space", "orbit", "earth", "planet", "world", "clouds", "volumetric", "river", "ocean", "forest", "trees", "bushes", "castle", "room", "interior", "cutaway", "zoom", "splat", "gaussian", "rootcause", "opencastle", "caulker"],
+      "machines": [
+        "{TOOLS_BIN}/rootcause{EXE}",
+        "{TOOLS_BIN}/caulker{EXE}",
+        "{TOOLS_BIN}/sculta{EXE}",
+        "{TOOLS_BIN}/hullyeah{EXE}",
+        "{TOOLS_BIN}/bonedry{EXE}",
+        "{TOOLS_BIN}/vph-pipe{EXE}"
+      ],
+      "parts_shelves": ["sky_clouds", "rivers_sea", "trees_bushes", "pbr_materials", "architecture_interiors", "explainer_overlays"]
+    },
+    {
+      "id": "F2_Simulation_And_Society_Arena",
+      "dir": "factories/F2_Simulation_And_Society_Arena",
+      "skill": "skills/stair-3/SKILL.md",
+      "keywords": ["2.5d", "pixelfx", "arena", "colony", "society", "survival", "multi-agent", "crowd", "sprite", "arcade", "actors", "duel"],
+      "machines": [
+        "{TOOLS_BIN}/vph-pipe{EXE}",
+        "{TOOLS_EXTERNAL}/pixelfx/tools/check.mjs"
+      ],
+      "parts_shelves": ["actor_pools", "fx_atlases", "procedural_facades", "arcade_audio_beds"]
+    },
+    {
+      "id": "F3_Science_Math_And_Mechanisms",
+      "dir": "factories/F3_Science_Math_And_Mechanisms",
+      "skill": "skills/deep-aov-shader-compositor/SKILL.md",
+      "keywords": ["manimgx", "equation", "formula", "differential", "calculus", "physics", "quantum", "gear", "turbine", "molecule", "pdb", "jolteon", "vulkan", "mechanism"],
+      "machines": [
+        "{TOOLS_BIN}/clipen{EXE}",
+        "{TOOLS_BIN}/sculta{EXE}",
+        "{TOOLS_BIN}/jolteon{EXE}",
+        "{TOOLS_BIN}/vph-pipe{EXE}",
+        "{ENGINE_ROOT}/core/manimgx_bridge.py"
+      ],
+      "parts_shelves": ["manimgx_equations", "cad_assemblies", "exr_aovs"]
+    },
+    {
+      "id": "F4_Editorial_Docu_And_Motion",
+      "dir": "factories/F4_Editorial_Docu_And_Motion",
+      "skill": "skills/chunked-hybrid-director/SKILL.md",
+      "keywords": ["gsap", "chart", "revenue", "editorial", "documentary", "archival", "timeline", "infographic", "cards", "canvas", "svg", "kinetic", "typography"],
+      "machines": [
+        "{ENGINE_ROOT}/core/reference_ingest.py",
+        "{ENGINE_ROOT}/core/media_vault.py",
+        "{TOOLS_BIN}/clipen{EXE}",
+        "{TOOLS_BIN}/vph-pipe{EXE}"
+      ],
+      "parts_shelves": ["archival_plates", "gsap_timelines", "captions_kinesin", "palettes"]
+    },
+    {
+      "id": "F5_NVENC_Post_Audio_QA",
+      "dir": "factories/F5_NVENC_Post_Audio_QA",
+      "skill": "skills/rahu-system/SKILL.md",
+      "keywords": ["librosa", "lufs", "audio", "remux", "nvenc", "concat", "ffmpeg", "tts", "foley", "sfx", "mirage", "seo", "captions", "effectcraft"],
+      "machines": [
+        "{ENGINE_ROOT}/core/model_router.py",
+        "{ENGINE_ROOT}/core/audio_spine.py",
+        "{ENGINE_ROOT}/core/self_check.py",
+        "{TOOLS_BIN}/effectcraft-cli{EXE}",
+        "{ENGINE_ROOT}/tools/seo_keyword_hub/seo_hub.py"
+      ],
+      "parts_shelves": ["cc0_foley", "tts_cache", "qa_receipts", "seo_packs"]
+    }
+  ]
+}

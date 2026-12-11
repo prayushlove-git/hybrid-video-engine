@@ -1,0 +1,64 @@
+[build-system]
+requires = ["setuptools>=69.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hybrid-video-engine"
+version = "0.2.0"
+description = "Hardware-adaptive chunked Code-to-3D/2D video pipeline (Pure-Rust 3D + WebGL2/Vulkan/CUDA + FTS5 Agent Brain + FFmpeg)"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26.4",
+    "pillow>=10.3.0",
+    "pydantic>=2.7.0",
+    "requests>=2.32.0",
+    "pyyaml>=6.0.1",
+    "python-dotenv>=1.0.1",
+    "psutil>=5.9.8",
+    "google-genai>=1.10.0",
+]
+
+[project.optional-dependencies]
+audio = [
+    "librosa>=0.11.0",
+    "soundfile>=0.13.0",
+]
+offline-audio = [
+    "librosa>=0.11.0",
+    "soundfile>=0.13.0",
+    "faster-whisper>=1.1.0",
+]
+gpu = [
+    "torch>=2.2.0",
+]
+ingest = [
+    "yt-dlp>=2025.1.1",
+]
+mcp = [
+    "fastmcp>=0.4.0",
+]
+dev = [
+    "pytest>=8.2.0",
+    "ruff>=0.6.0",
+]
+
+[project.scripts]
+hybrid-engine = "hybrid_engine:main"
+
+[tool.setuptools]
+py-modules = ["hybrid_engine", "bootstrap"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["core*", "factories*", "world*", "tools*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "core", "tools/seo_keyword_hub", "tools/open_access_archives"]
+addopts = "-q"
+markers = [
+    "slow: marks slow integration tests",
+    "rust_bins: marks tests requiring compiled external Rust 3D binaries",
+]

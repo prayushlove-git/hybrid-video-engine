@@ -1,0 +1,5 @@
+rig = biped_rig("sentinel", res=24, mode="cor")
+clip = rig
+  | animate(name="patrol", duration=2.0, fps=24, loop=true)
+  | walk_cycle(stride=0.8, speed=1.0)
+  | lint(swept_collision=false, ldlj=true, foot_slide=true, skin_collapse=true)

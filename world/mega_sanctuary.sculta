@@ -1,0 +1,33 @@
+# Monumental Valley Sanctuary Bridge + Twin Spires + Arch Pavilion + Cliff Terrace
+_terrace_lo = cyl(36.0, 5.0, segs=16, z0=-4.5) | mat("granite", color=(0.14, 0.16, 0.20), roughness=0.88)
+_terrace_hi = cyl(27.0, 2.2, segs=16, z0=0.0) | mat("slate_deck", color=(0.20, 0.22, 0.28), roughness=0.74)
+terrace = _terrace_lo | add(_terrace_hi) | group("sanctuary/base")
+
+# Great 5-span viaduct approach south -> north across the gorge
+_pier = box(2.4, 2.4, 24.0, z0=-22.0) | mat("granite", color=(0.13, 0.14, 0.19), roughness=0.86)
+viaduct_piers_l = inst(_pier, at=[(-4.2, -26.0 - i * 11.0, 0.0) for i in range(5)], group="sanctuary/viaduct", name="vp_l")
+viaduct_piers_r = inst(_pier, at=[(4.2, -26.0 - i * 11.0, 0.0) for i in range(5)], group="sanctuary/viaduct", name="vp_r")
+_road_seg = box(9.8, 11.4, 1.6, z0=0.6) | mat("slate_deck", color=(0.22, 0.24, 0.30), roughness=0.72)
+_lamp = sphere(0.36, segs=10, z0=2.8) | mat("lantern_amber", color=(1.0, 0.76, 0.32), emissive=(4.0, 2.1, 0.55), roughness=0.2)
+viaduct_deck = inst(_road_seg, at=[(0.0, -26.0 - i * 11.0, 0.0) for i in range(5)], group="sanctuary/viaduct", name="vdeck")
+lamps_l = inst(_lamp, at=[(-4.3, -26.0 - i * 11.0, 0.0) for i in range(5)], group="sanctuary/viaduct", name="vlamp_l")
+lamps_r = inst(_lamp, at=[(4.3, -26.0 - i * 11.0, 0.0) for i in range(5)], group="sanctuary/viaduct", name="vlamp_r")
+
+# Grand Vaulted Observatory Hall + Twin 34m Spires flanking the Terrace
+_hall = box(24.0, 18.0, 11.0, z0=2.2) | mat("stone_arch", color=(0.26, 0.28, 0.35), roughness=0.68)
+_void = box(19.6, 20.0, 8.6, at=(0.0, -0.5, 6.4))
+_arch = cyl(6.4, 22.0, segs=22, axis=y, at=(0.0, -7.0, 7.2))
+hall_shell = _hall | cut(_void | add(_arch)) | group("sanctuary/hall")
+_col = cyl(r=0.58, h=9.6, segs=14, z0=2.2) | mat("gold_trim", color=(0.86, 0.68, 0.30), metallic=0.78, roughness=0.28)
+hall_cols_l = inst(_col, at=[(-8.4, -7.2 + i * 4.8, 0.0) for i in range(4)], group="sanctuary/hall", name="hcol_l")
+hall_cols_r = inst(_col, at=[(8.4, -7.2 + i * 4.8, 0.0) for i in range(4)], group="sanctuary/hall", name="hcol_r")
+
+# Towering Flanking Sanctuary Spires (38m total height -> massive vertical silhouette!)
+_tower_body = cyl(r=3.4, h=22.0, segs=12, z0=2.0) | mat("stone_arch", color=(0.23, 0.25, 0.32), roughness=0.70)
+_tower_cap = cone(r0=3.8, r1=0.15, h=14.0, segs=12, z0=24.0) | mat("slate_roof", color=(0.15, 0.20, 0.30), metallic=0.32, roughness=0.42)
+_tower_proto = _tower_body | add(_tower_cap)
+spires = inst(_tower_proto, at=[(-15.5, 4.0, 0.0), (15.5, 4.0, 0.0), (-14.5, -12.0, 0.0), (14.5, -12.0, 0.0)], group="sanctuary/spires", name="spire")
+
+# Central Astrolabe Crown Ring high above the hall
+halo_outer = torus(R=7.2, r=0.35, major=40, minor=14) | rot(66, 0, 0) | move(0, 2.0, 29.0) | mat("gold_trim", color=(0.98, 0.74, 0.24), metallic=0.90, roughness=0.20)
+halo_core = sphere(1.4, segs=18, at=(0.0, 2.0, 29.0)) | mat("lantern_amber", color=(1.0, 0.78, 0.34), emissive=(4.6, 2.4, 0.7), roughness=0.16)

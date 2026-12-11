@@ -1,0 +1,30 @@
+{
+  "species": "tussock_grass",
+  "bones": [
+    {
+      "segment_id": 0,
+      "parent": null,
+      "order": 0,
+      "is_petiole": false,
+      "stiffness": {
+        "segment_id": 0,
+        "k_bend": 2602302.2,
+        "k_twist": 1691496.4,
+        "buckling_safety": 185.51349
+      },
+      "habel_c2": 0.5939586,
+      "habel_c4": 0.40604138,
+      "effective_reach_m": 0.11088,
+      "subtree_mass_kg": 1.926086,
+      "preload_rot_vec": [
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "preload_angle_deg": 0.0
+    }
+  ],
+  "total_mass_kg": 1.926086,
+  "min_buckling_safety": 185.51349,
+  "max_preload_angle_deg": 0.0
+}

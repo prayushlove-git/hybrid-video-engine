@@ -1,0 +1,96 @@
+# Massive Cliffside Gothic Citadel (Z-up meters, 48m crown height, 56m viaduct)
+# Note: strictly single-loop range(N) comprehensions; helpers prefixed with `_`
+
+# Materials
+_m_basalt = box(0.1, 0.1, 0.1) | mat("basalt_rock", color=(0.11, 0.12, 0.15), roughness=0.88)
+_m_stone  = box(0.1, 0.1, 0.1) | mat("citadel_stone", color=(0.24, 0.25, 0.30), roughness=0.72)
+_m_trim   = box(0.1, 0.1, 0.1) | mat("trim_stone", color=(0.32, 0.33, 0.38), roughness=0.60)
+_m_slate  = box(0.1, 0.1, 0.1) | mat("slate_spire", color=(0.13, 0.17, 0.24), metallic=0.22, roughness=0.45)
+_m_gold   = box(0.1, 0.1, 0.1) | mat("astron_gold", color=(0.94, 0.72, 0.25), metallic=0.92, roughness=0.22)
+_m_amber  = box(0.1, 0.1, 0.1) | mat("lantern_glow", color=(1.0, 0.76, 0.30), emissive=(4.2, 2.2, 0.45), roughness=0.18)
+
+# 1. Stepped cliff rock island (z=-18..0m)
+_crag_lo = cyl(24.0, 10.0, segs=10, z0=-18.0) | rot(0, 0, 12) | mat("basalt_rock", color=(0.10, 0.11, 0.14), roughness=0.90)
+_crag_mid = cyl(19.5, 6.0, segs=12, z0=-8.0) | rot(0, 0, 27) | mat("basalt_rock", color=(0.12, 0.13, 0.16), roughness=0.86)
+_crag_top = cyl(16.5, 2.4, segs=16, z0=-2.0) | mat("trim_stone", color=(0.18, 0.19, 0.23), roughness=0.78)
+cliff_island = _crag_lo | add(_crag_mid) | add(_crag_top) | group("citadel/rock")
+
+# 2. Grand 7-span arched viaduct bridge (y=-16..-65m, piers down to z=-18m)
+_pier_col = box(2.4, 2.2, 18.2, z0=-18.0) | mat("basalt_rock", color=(0.16, 0.17, 0.21), roughness=0.80)
+_pier_cap = box(3.0, 2.8, 0.8, z0=0.0) | mat("trim_stone", color=(0.28, 0.29, 0.34), roughness=0.68)
+_pier_proto = _pier_col | add(_pier_cap)
+viaduct_piers = inst(_pier_proto, at=[(-2.0, -18.0 - i * 7.5, 0.0) for i in range(7)], group="citadel/viaduct", name="vpier_l")
+viaduct_piers_r = inst(_pier_proto, at=[(2.0, -18.0 - i * 7.5, 0.0) for i in range(7)], group="citadel/viaduct", name="vpier_r")
+
+_deck_seg = box(5.4, 7.6, 1.4, z0=-0.6) | mat("citadel_stone", color=(0.15, 0.16, 0.20), roughness=0.80)
+_arch_cut = cyl(2.6, 6.0, segs=18, axis=x, at=(0.0, 0.0, -3.2))
+_arch_rib = box(4.8, 7.5, 3.0, z0=-3.4) | cut(_arch_cut) | mat("basalt_rock", color=(0.13, 0.14, 0.18), roughness=0.82)
+_parapet_l = box(0.45, 7.6, 1.1, at=(-2.45, 0.0, 0.8)) | mat("trim_stone", color=(0.24, 0.25, 0.30), roughness=0.70)
+_parapet_r = box(0.45, 7.6, 1.1, at=(2.45, 0.0, 0.8)) | mat("trim_stone", color=(0.24, 0.25, 0.30), roughness=0.70)
+_span_proto = _deck_seg | add(_arch_rib) | add(_parapet_l) | add(_parapet_r)
+viaduct_spans = inst(_span_proto, at=[(0.0, -18.0 - i * 7.5, 0.0) for i in range(7)], group="citadel/viaduct", name="vspan")
+_brazier_pt = sphere(0.28) | mat("lantern_glow", color=(1.0, 0.72, 0.25), emissive=(4.5, 2.4, 0.5), roughness=0.2)
+viaduct_braziers_l = inst(_brazier_pt, at=[(-2.45, -18.0 - i * 7.5, 2.05) for i in range(7)], group="citadel/viaduct", name="brazier_l")
+viaduct_braziers_r = inst(_brazier_pt, at=[(2.45, -18.0 - i * 7.5, 2.05) for i in range(7)], group="citadel/viaduct", name="brazier_r")
+
+# 3. Outer fortified bastion wall (r=13.8m, h=10.5m) with carved grand south gatehouse
+_ring_outer = pipe(14.0, 12.2, 10.2, segs=16, z0=0.4) | mat("citadel_stone", color=(0.22, 0.23, 0.28), roughness=0.74)
+_gate_void = box(4.4, 8.0, 5.4, at=(0.0, -13.0, 0.2)) | add(cyl(2.2, 8.0, segs=20, axis=y, at=(0.0, -13.0, 5.4)))
+outer_curtain = _ring_outer | cut(_gate_void) | group("citadel/lower")
+
+# 16 gothic external buttress ribs + merlons along curtain
+_buttress = box(0.9, 1.6, 11.4, at=(14.2, 0.0, 0.4)) | mat("trim_stone", color=(0.28, 0.29, 0.34), roughness=0.66)
+buttresses = inst(_buttress, at=[(0.0, 0.0, 0.0) for i in range(14)], rot=[(0.0, 0.0, 25.0 + i * 24.0) for i in range(14)], group="citadel/lower", name="buttress")
+
+# Twin massive Gatehouse Bastions flanking south viaduct entry
+_gate_tower_base = cone(2.5, 2.0, 16.0, segs=16, z0=0.4) | mat("citadel_stone", color=(0.24, 0.25, 0.30), roughness=0.70)
+_gate_tower_spire = cone(2.3, 0.06, 9.5, segs=12, z0=16.4) | mat("slate_spire", color=(0.13, 0.17, 0.25), metallic=0.25, roughness=0.44)
+_gate_tower_collar = pipe(2.25, 1.85, 0.65, segs=16, z0=15.9) | mat("astron_gold", color=(0.92, 0.70, 0.24), metallic=0.90, roughness=0.24)
+_gate_tower_proto = _gate_tower_base | add(_gate_tower_spire) | add(_gate_tower_collar)
+gate_bastions = inst(_gate_tower_proto, at=[(-4.4, -14.2, 0.0), (4.4, -14.2, 0.0)], group="citadel/lower", name="gate_bastion")
+_gate_slit = box(0.55, 4.3, 3.2, z0=9.4) | mat("lantern_glow", color=(1.0, 0.76, 0.30), emissive=(4.2, 2.2, 0.45), roughness=0.18)
+gate_windows = inst(_gate_slit, at=[(-4.4, -14.2, 0.0), (4.4, -14.2, 0.0)], group="citadel/windows", name="gate_win")
+
+# 4. Six tall slender gothic watch turrets around curtain perimeter
+_turret_cyl = cyl(1.45, 19.5, segs=16, z0=0.4) | mat("citadel_stone", color=(0.25, 0.26, 0.31), roughness=0.68)
+_turret_roof = cone(1.85, 0.05, 9.2, segs=12, z0=19.9) | mat("slate_spire", color=(0.12, 0.16, 0.24), metallic=0.25, roughness=0.42)
+_turret_ring = pipe(1.62, 1.32, 0.55, segs=16, z0=19.4) | mat("astron_gold", color=(0.92, 0.70, 0.24), metallic=0.90, roughness=0.24)
+_turret_proto = _turret_cyl | add(_turret_roof) | add(_turret_ring)
+watch_turrets = inst(
+    _turret_proto,
+    at=[(-12.6, -5.8, 0.0), (12.6, -5.8, 0.0), (-12.6, 5.8, 0.0), (12.6, 5.8, 0.0), (-6.8, 12.2, 0.0), (6.8, 12.2, 0.0)],
+    group="citadel/turrets",
+    name="watch_turret",
+)
+
+# 5. Upper Inner Sanctum Cathedral Keep (z=6..30m) + Lancet Glowing Windows + Flying Buttresses
+_keep_plinth = box(13.0, 13.0, 6.2, z0=0.4) | mat("basalt_rock", color=(0.16, 0.17, 0.21), roughness=0.80)
+_keep_tower = box(9.4, 9.4, 22.0, z0=6.6) | mat("citadel_stone", color=(0.24, 0.25, 0.31), roughness=0.68)
+_keep_crown = box(10.2, 10.2, 1.6, z0=28.0) | mat("trim_stone", color=(0.30, 0.31, 0.37), roughness=0.60)
+inner_keep = _keep_plinth | add(_keep_tower) | add(_keep_crown) | group("citadel/sanctum")
+
+# 8 flying buttresses stepping inward toward upper keep walls
+_fbuttress = box(0.65, 5.2, 1.3, z0=0.0) | rot(-38, 0, 0) | mat("trim_stone", color=(0.28, 0.29, 0.34), roughness=0.65)
+flying_buttresses = inst(
+    _fbuttress,
+    at=[(-3.2, -7.2, 14.0), (3.2, -7.2, 14.0), (-3.2, 7.2, 14.0), (3.2, 7.2, 14.0)],
+    rot=[(0, 0, 0), (0, 0, 0), (0, 0, 180), (0, 0, 180)],
+    group="citadel/sanctum",
+    name="fly_buttress",
+)
+
+# Glowing Cathedral Lancet Windows on keep faces
+_lancet = box(0.65, 9.75, 5.8, at=(0.0, 0.0, 18.0)) | mat("lantern_glow", color=(1.0, 0.78, 0.32), emissive=(4.8, 2.5, 0.5), roughness=0.16)
+lancet_windows_ns = inst(_lancet, at=[(-2.2, 0.0, 0.0), (0.0, 0.0, 0.0), (2.2, 0.0, 0.0)], group="citadel/windows", name="lancet_ns")
+lancet_windows_ew = inst(_lancet, at=[(0.0, -2.2, 0.0), (0.0, 0.0, 0.0), (0.0, 2.2, 0.0)], rot=[(0, 0, 90), (0, 0, 90), (0, 0, 90)], group="citadel/windows", name="lancet_ew")
+
+# 6. Cathedral Spire & Sky Astrolabe Beacon (z=29.6..51.2m; rotate at origin BEFORE moving up to z=47!)
+_belfry_drum = pipe(3.6, 2.8, 5.4, segs=12, z0=29.6) | mat("trim_stone", color=(0.28, 0.29, 0.35), roughness=0.60)
+_cathedral_roof = cone(4.2, 0.14, 14.5, segs=12, z0=35.0) | mat("slate_spire", color=(0.13, 0.18, 0.27), metallic=0.28, roughness=0.38)
+_spire_finial = cyl(0.22, 4.2, segs=8, z0=47.0) | mat("astron_gold", color=(0.95, 0.75, 0.28), metallic=0.92, roughness=0.20)
+crown_spire = _belfry_drum | add(_cathedral_roof) | add(_spire_finial) | group("citadel/crown")
+
+_astro_outer = torus(6.2, 0.24, segs=48, rings=12) | rot(64, 18, 0) | move(0, 0, 47.0) | mat("astron_gold", color=(0.96, 0.75, 0.26), metallic=0.94, roughness=0.18)
+_astro_inner = torus(4.4, 0.18, segs=40, rings=10) | rot(32, -42, 15) | move(0, 0, 47.0) | mat("astron_gold", color=(0.96, 0.75, 0.26), metallic=0.94, roughness=0.18)
+sky_astrolabe = _astro_outer | add(_astro_inner) | group("citadel/crown")
+beacon_core = sphere(1.25, at=(0.0, 0.0, 47.0)) | mat("lantern_glow", color=(1.0, 0.82, 0.36), emissive=(6.0, 3.6, 0.8), roughness=0.12) | group("citadel/crown")

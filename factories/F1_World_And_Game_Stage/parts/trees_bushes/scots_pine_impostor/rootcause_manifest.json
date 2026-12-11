@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0.0",
+  "seed": 42,
+  "target": "three_js",
+  "assets": [
+    "scots_pine_imp_albedo.png",
+    "scots_pine_imp_normal.png",
+    "scots_pine_imp_depth_vis.png",
+    "scots_pine_imp_proxy.glb",
+    "scots_pine_tangram_lut.bin",
+    "scots_pine.impostor.json",
+    "threejs_impostor.glsl"
+  ]
+}

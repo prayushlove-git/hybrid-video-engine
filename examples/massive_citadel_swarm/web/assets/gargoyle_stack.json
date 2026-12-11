@@ -1,0 +1,7 @@
+{
+  "tile_size": 64,
+  "layers": 24,
+  "height_m": 3.105,
+  "span_xy_m": 4.87,
+  "sheet": "gargoyle_stack.png"
+}

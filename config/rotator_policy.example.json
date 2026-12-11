@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0.0",
+  "multi_project_rotation": true,
+  "anchor_slot": "active_from_vault",
+  "dry_run_default": false,
+  "midnight_reset_tz": "America/Los_Angeles",
+  "circuit_breaker_threshold": 3,
+  "default_rpm": 15,
+  "default_tpm": 250000,
+  "default_rpd": 1500,
+  "model_overrides": { "gemini-decision-1": {"rpm": 200, "tpm": 50000, "rpd": 10000}, "gemini-omni-1.2-flash": {"rpm": 8, "tpm": 250000, "rpd": 40} },
+  "reserved_production_slots": ["slot_1"],
+  "magpie_gateway": {
+    "enabled": true,
+    "base_url": "http://127.0.0.1:3425",
+    "api_key_env": "MAGPIE_API_KEY",
+    "roles": ["text_json", "vision_qa"]
+  },
+  "_note": "Set multi_project_rotation=true only if you accept RULE 14 compliance responsibility.",
+  "_eof": "END-OF-FILE rotator_policy.json" }

@@ -30,6 +30,11 @@ except ImportError:  # pragma: no cover
     msvcrt = None  # type: ignore
 
 try:
+    import fcntl
+except ImportError:  # pragma: no cover
+    fcntl = None  # type: ignore
+
+try:
     import numpy as np
     from PIL import Image
 
@@ -212,7 +217,7 @@ def ensure_schema(db_path: Path = DEFAULT_RAG_DB) -> None:
 
 @contextlib.contextmanager
 def vault_lock(lock_path: Path = DEFAULT_LOCK_PATH, blocking: bool = False) -> Iterator[bool]:
-    """Acquire an OS-level non-blocking or blocking lockfile via msvcrt on Windows."""
+    """Acquire an OS-level non-blocking or blocking lockfile (msvcrt on Windows, flock on POSIX)."""
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     fh = open(lock_path, "a+b")
     acquired = False
@@ -229,14 +234,24 @@ def vault_lock(lock_path: Path = DEFAULT_LOCK_PATH, blocking: bool = False) -> I
                 acquired = True
             except OSError:
                 acquired = False
+        elif fcntl is not None:
+            flags = fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB)
+            try:
+                fcntl.flock(fh.fileno(), flags)
+                acquired = True
+            except OSError:
+                acquired = False
         else:
             acquired = True
         yield acquired
     finally:
-        if acquired and msvcrt is not None:
+        if acquired:
             try:
-                fh.seek(0)
-                msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+                if msvcrt is not None:
+                    fh.seek(0)
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+                elif fcntl is not None:
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
             except OSError:
                 pass
         fh.close()
